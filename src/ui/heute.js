@@ -4,7 +4,7 @@ import { h } from './dom.js';
 import { grossesProfil, kopfzeile, meldung } from './bausteine.js';
 import { miniProfil } from './profil.js';
 import { erstelleFahrt, gefahreneMs, gesamtMs, zeitleiste } from '../engine.js';
-import { findeTraining, lokalesDatum, nachKategorie, planAlter, tagesansicht } from '../plan-logik.js';
+import { bibliotheksGruppen, findeTraining, lokalesDatum, planAlter, tagesansicht } from '../plan-logik.js';
 import { KATEGORIEN } from '../format.js';
 import { ART_NAMEN, alsDauer, alsTag, alsUhr, alsZeitpunkt } from '../texte.js';
 
@@ -42,8 +42,11 @@ function leereKarte(app) {
     h('button', { class: 'knopf haupt', onclick: () => app.zeige('einstellungen') }, 'Einstellungen öffnen'));
 }
 
+const VORSCHAU_FTP = 200; // nur für die Form des Profils, solange keine FTP bekannt ist
+const vorschauFtp = (app) => app.ftp().watt ?? VORSCHAU_FTP;
+
 function vorschau(app, training) {
-  const fahrt = erstelleFahrt(training, app.ftp().watt);
+  const fahrt = erstelleFahrt(training, vorschauFtp(app));
   return { stuecke: zeitleiste(fahrt), dauer: alsDauer(gesamtMs(fahrt)), fahrt };
 }
 
@@ -91,13 +94,13 @@ function trainingZeile(app, training) {
   const { stuecke, dauer } = vorschau(app, training);
   return h('button', { class: 'zeile', onclick: () => app.bereiteVor(training) },
     h('span', { class: 'zeile-text' }, h('strong', {}, training.name), h('small', {}, [dauer, training.beschreibung].filter(Boolean).join(' · '))),
-    miniProfil(stuecke, app.ftp().watt));
+    miniProfil(stuecke, vorschauFtp(app)));
 }
 
 function bibliothek(app) {
   return h('section', {}, h('h2', { class: 'abschnitt' }, 'Bibliothek'),
-    nachKategorie(app.plan, KATEGORIEN).map(({ kategorie, trainings }) => h('details', { class: 'gruppe' },
-      h('summary', {}, kategorie, h('small', {}, String(trainings.length))),
+    bibliotheksGruppen(app.plan, KATEGORIEN).map(({ name, trainings }) => h('details', { class: 'gruppe' },
+      h('summary', {}, name, h('small', {}, String(trainings.length))),
       trainings.map((t) => trainingZeile(app, t)))));
 }
 
@@ -109,7 +112,7 @@ export function baueHeute(app) {
     ? [heuteKarte(app, heute, aufraeumen),
       naechste.length > 0 ? h('section', {}, h('h2', { class: 'abschnitt' }, 'Nächste Tage'), naechste.map((t) => tagZeile(app, t))) : null,
       bibliothek(app)]
-    : leereKarte(app);
+    : [leereKarte(app), bibliothek(app)];
   const wurzel = h('main', { class: 'seite hell' }, kopfzeile('Rollentrainer', { rechts: einstellungen }), planMeldung(app), fortsetzenKarte(app), inhalt);
   return { wurzel, schliesse: () => aufraeumen.forEach((f) => f()) };
 }

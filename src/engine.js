@@ -361,14 +361,16 @@ function hinweisStufe(art, sekunden) {
   return art === 'satz' && sekunden <= 10 ? 10 : null;
 }
 
-/** Ankündigung vor Belastung: vor einem Satz ab 10 s, vor jeder Wiederholung nur 3-2-1. */
+/** Ankündigung vor Belastung: vor einem Satz ab 10 s, vor jeder Wiederholung und jeder Stufe nach einer Pause nur 3-2-1. */
 export function hinweis(fahrt) {
   if (fahrt.status !== 'laeuft') return null;
   const pos = naechstePos(fahrt, fahrt.pos);
   if (!pos) return null;
   const abschnitt = fahrt.abschnitte[pos.a];
-  if (schrittAn(fahrt, pos).zweck !== 'belastung' || !istErsteBelastung(abschnitt, pos.s)) return null;
-  const art = abschnitt.typ === 'block' && pos.w > 0 ? 'wiederholung' : 'satz';
+  if (schrittAn(fahrt, pos).zweck !== 'belastung') return null;
+  const erste = istErsteBelastung(abschnitt, pos.s);
+  if (!erste && aktuellerSchritt(fahrt).zweck !== 'pause') return null;
+  const art = abschnitt.typ === 'block' && (pos.w > 0 || !erste) ? 'wiederholung' : 'satz';
   const sekunden = restSekunden(fahrt);
   const stufe = hinweisStufe(art, sekunden);
   return stufe === null ? null : { art, stufe, sekunden };

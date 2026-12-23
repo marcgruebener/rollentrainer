@@ -1,6 +1,7 @@
 // Reine Auswertung des Plans: welcher Tag gilt, wie alt ist er, welche FTP zählt.
 
 import { istFtpGueltig } from './format.js';
+import { BIBLIOTHEK } from './bibliothek.js';
 
 const TAG_MS = 86400000;
 const VERALTET_AB_TAGEN = 2;
@@ -42,11 +43,33 @@ export function geltendeFtp(plan, hand) {
   return { watt: coach, quelle: 'coach', coach };
 }
 
-/** Bibliothek nach Kategorie, Trainings aus dem Tagesplan stehen vorn. */
-export function nachKategorie(plan, reihenfolge) {
-  const trainings = plan?.trainings ?? [];
+const namensschluessel = (t) => t.name.toLowerCase().replace(/\s+/g, '');
+
+/** Trainings des Coachs plus die eingebauten. Bei gleichem Namen gilt die Fassung des Coachs. */
+export function alleTrainings(plan) {
+  const vomCoach = plan?.trainings ?? [];
+  const vergeben = new Set(vomCoach.map(namensschluessel));
+  return [...vomCoach, ...BIBLIOTHEK.filter((t) => !vergeben.has(namensschluessel(t)))];
+}
+
+const KURZ_BIS_S = 60;
+
+/** VO2max ist in kurze (30/30, 40/20) und lange Intervalle geteilt, sonst wird die Liste zu lang. */
+function gruppenName(training) {
+  if (training.kategorie === 'SST') return 'SST und Schwelle';
+  if (training.kategorie !== 'VO2max') return training.kategorie;
+  const schritte = training.abschnitte.flatMap((a) => (a.typ === 'block' ? a.schritte : [a])).filter((s) => s.zweck === 'belastung');
+  return Math.max(...schritte.map((s) => s.dauer)) <= KURZ_BIS_S ? 'VO2max kurz' : 'VO2max lang';
+}
+
+/** Bibliothek in Gruppen: Trainings aus dem Tagesplan vorn, danach nach Name, Zahlen der Größe nach. */
+export function bibliotheksGruppen(plan, reihenfolge) {
   const rang = (t) => (t.quelle === 'coach' ? 0 : 1);
-  return reihenfolge
-    .map((kategorie) => ({ kategorie, trainings: trainings.filter((t) => t.kategorie === kategorie).sort((a, b) => rang(a) - rang(b)) }))
-    .filter((gruppe) => gruppe.trainings.length > 0);
+  const ordne = (a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, 'de', { numeric: true });
+  const gruppen = new Map();
+  for (const kategorie of reihenfolge) {
+    const trainings = alleTrainings(plan).filter((t) => t.kategorie === kategorie).sort(ordne);
+    for (const name of [...new Set(trainings.map(gruppenName))].sort()) gruppen.set(name, trainings.filter((t) => gruppenName(t) === name));
+  }
+  return [...gruppen].map(([name, trainings]) => ({ name, trainings }));
 }

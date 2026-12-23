@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Speicher } from '../src/speicher.js';
 import { gleicheAb } from '../src/plan-abgleich.js';
-import { geltendeFtp, lokalesDatum, nachKategorie, planAlter, tagesansicht } from '../src/plan-logik.js';
+import { geltendeFtp, lokalesDatum, planAlter, tagesansicht } from '../src/plan-logik.js';
 import { Wachhalten } from '../src/wachhalten.js';
 import { demoPlan } from '../src/demo-plan.js';
-import { KATEGORIEN, pruefePlan } from '../src/format.js';
+import { pruefePlan } from '../src/format.js';
 import { verschluessele } from '../src/krypto.js';
 import { alsDauer, alsTag, alsUhr, coachText, mitVorzeichen } from '../src/texte.js';
 import * as e from '../src/engine.js';
@@ -55,7 +55,7 @@ test('FTP: Handwert gilt, bis der Coach einen anderen Wert liefert', () => {
   assert.equal(geltendeFtp(plan(300), { watt: 'x', coachBeiEingabe: 300 }).watt, 300);
 });
 
-test('Tage, Alter und Bibliothek', () => {
+test('Tage und Alter des Plans', () => {
   const plan = beispielplan('2026-12-22');
   const sicht = tagesansicht(plan, '2026-12-24');
   assert.equal(sicht.heute.datum, '2026-12-24');
@@ -66,7 +66,6 @@ test('Tage, Alter und Bibliothek', () => {
   assert.equal(planAlter(plan, mittag(23)).veraltet, false);
   assert.equal(planAlter(plan, mittag(24)).veraltet, true);
   assert.equal(lokalesDatum(new Date(2026, 11, 31, 23, 59).getTime()), '2026-12-31');
-  assert.deepEqual(nachKategorie(plan, KATEGORIEN).map((g) => g.kategorie), ['VO2max']);
 });
 
 test('Demoplan ist gültig', () => {

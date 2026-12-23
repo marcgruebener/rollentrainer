@@ -1,4 +1,4 @@
-// Beispielplan für ?demo=1. Erfundene Werte, Daten relativ zu heute.
+// Beispielplan für ?demo=1. Erfundene Werte, Daten relativ zu heute. Die übrigen Trainings kommen aus bibliothek.js.
 
 import { plusTage } from './format.js';
 
@@ -10,7 +10,6 @@ const ausrollen = (dauer = 600) => rampe('Ausrollen', 'ausrollen', dauer, 55, 40
 const training = (id, name, kategorie, quelle, beschreibung, abschnitte, zusatz = {}) => ({ id, name, kategorie, quelle, beschreibung, abschnitte, ...zusatz });
 
 const kurz = () => [konstant('30 s hart', 'belastung', 30, 120), konstant('30 s locker', 'pause', 30, 50)];
-const overUnder = () => [konstant('2 min unter', 'belastung', 120, 92), konstant('1 min über', 'belastung', 60, 106), konstant('2 min unter', 'belastung', 120, 92), konstant('1 min über', 'belastung', 60, 106), konstant('Pause', 'pause', 240, 50)];
 
 const TRAININGS = [
   training('demo-3030', '30/30 3x8', 'VO2max', 'coach', 'Drei Blöcke, gleichmäßig fahren, nicht zu hart starten.', [
@@ -22,16 +21,6 @@ const TRAININGS = [
   ], { hfBand: [115, 130] }),
   training('demo-sst', 'SST 3x15', 'SST', 'bibliothek', 'Knapp unter der Schwelle.', [
     einrollen(), block('SST', 3, [konstant('15 min SST', 'belastung', 900, 90), konstant('Pause', 'pause', 300, 50)], { letztePauseWeglassen: true }), ausrollen(),
-  ]),
-  training('demo-ou', 'Over-Under 3x6', 'Over-Under', 'bibliothek', 'Wechsel über und unter der Schwelle.', [
-    einrollen(), block('Over-Under', 3, overUnder(), { letztePauseWeglassen: true }), ausrollen(),
-  ]),
-  training('demo-k3', 'K3 4x5', 'K3', 'bibliothek', 'Niedrige Trittfrequenz, ruhiger Oberkörper.', [
-    einrollen(), block('K3', 4, [konstant('5 min K3', 'belastung', 300, 85, { kadenz: [50, 55], hinweis: 'Sitzen bleiben' }), konstant('Pause', 'pause', 180, 50)], { letztePauseWeglassen: true }), ausrollen(),
-  ]),
-  training('demo-test', '20-min-Test', 'Test', 'bibliothek', 'ERG aus, Widerstand von Hand.', [
-    einrollen(), konstant('Aktivierung', 'belastung', 60, 105), konstant('Locker', 'pause', 240, 50),
-    { typ: 'frei', name: '20 min alles', zweck: 'belastung', dauer: 1200 }, ausrollen(),
   ]),
 ];
 

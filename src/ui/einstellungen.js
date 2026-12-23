@@ -135,14 +135,14 @@ function verlaufKarte(app) {
     h('span', { class: 'zeile-text' }, h('strong', {}, eintrag.name), h('small', {}, `${alsZeitpunkt(eintrag.begonnen)} · ${alsUhr(eintrag.dauerMs / 1000)}${eintrag.belastung.schnittWatt === null ? '' : ` · Ø ${eintrag.belastung.schnittWatt} W`}`)))));
 }
 
-export function baueEinstellungen(app) {
+export function baueEinstellungen(app, { hinweis = null } = {}) {
   const plan = planKarte(app);
   const ftp = ftpKarte(app);
   const wach = wachKarte(app);
   const rolle = rollenKarte(app);
   app.wach.beiAenderung = wach.aktualisiere;
   const wurzel = h('main', { class: 'seite hell' }, kopfzeile('Einstellungen', { zurueck: () => app.zeige('heute') }),
-    codeKarte(app), plan.element, ftp.element, h('h2', { class: 'abschnitt' }, 'Rolle'), rolle.element, wach.element, verlaufKarte(app));
+    hinweis ? meldung(hinweis, 'achtung') : null, codeKarte(app), plan.element, ftp.element, h('h2', { class: 'abschnitt' }, 'Rolle'), rolle.element, wach.element, verlaufKarte(app));
   return {
     wurzel,
     aktualisiereRolle: rolle.aktualisiere,

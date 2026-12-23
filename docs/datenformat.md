@@ -42,6 +42,8 @@ Veröffentlicht wird ausschliesslich `daten/plan.enc.json`.
 - `art`: `rolle` | `draussen` | `kraft` | `lauf` | `off`. `tage` = heute plus die nächsten 7 Tage, je Datum genau ein Eintrag.
 - `trainingId`: Pflicht bei `rolle`, bei `draussen` die empfohlene Rollenvariante, sonst `null`. Muss auf ein `trainings[].id` zeigen.
 - `quelle`: `coach` (Tagesplan) oder `bibliothek` (Dauerbestand zum freien Umschalten).
+- Die App bringt eigene Trainings mit (`src/bibliothek.js`, IDs beginnen mit `app-`). Trägt ein Training im Plan denselben
+  Namen (Groß-/Kleinschreibung und Leerzeichen egal), ersetzt es das eingebaute. `trainingId` darf nur auf `trainings` zeigen.
 - `kategorie`: `GA1` | `SST` | `VO2max` | `Over-Under` | `K3` | `SIT` | `Priming` | `Test`.
 - Leistung immer in Prozent der FTP, eine Nachkommastelle, 20 bis 250. Nie Watt. Dauer in ganzen Sekunden, 5 bis 21600.
 - Abschnittstypen: `rampe` (`vonPct`, `bisPct`), `konstant` (`pct`), `block` (`wiederholungen` 1 bis 40, `schritte` nur `konstant`),

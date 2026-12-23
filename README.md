@@ -38,6 +38,13 @@ Reserve am Mac: dieselbe Adresse in Chrome öffnen, Code ebenfalls einmal eingeb
 - **Neu geladen oder abgestürzt:** Der Startbildschirm bietet das Fortsetzen an. Danach Rolle verbinden und Weiter.
 - Nach dem Training kopiert ein Knopf die Zusammenfassung für den Coach. Der Verlauf liegt nur auf dem Gerät.
 
+## Trainings
+
+Die Bibliothek unter dem Wochenplan speist sich aus zwei Quellen: dem verschlüsselten Coach-Plan und den eingebauten
+Trainings in `src/bibliothek.js`. Bei gleichem Namen gilt die Fassung des Coachs. Die eingebauten sind auch in der Demo
+und ohne Code zu sehen, zum Fahren reicht dann eine von Hand eingetragene FTP. Neue Formate dort in Prozent der FTP
+ergänzen, nichts Persönliches: Die Datei ist öffentlich.
+
 ## Bildschirm wachhalten
 
 Die App fordert den Wake Lock des Browsers an und ruft in Bluefy zusätzlich `setScreenDimEnabled` auf. Was der
@@ -85,6 +92,7 @@ Treten und Verbindungsabbruch, `&leiste=0` blendet sie aus.
 | `src/engine.js` | Trainingslogik, ohne DOM und Bluetooth |
 | `src/trainer-ftms.js`, `src/trainer-treiber.js`, `src/ftms-protokoll.js` | Verbindung, Befehlsfolge, Bytes. FTMS, als Reserve das ältere Wahoo-Merkmal |
 | `src/trainer-simulator.js` | Rolle für den Demomodus |
+| `src/bibliothek.js` | Eingebaute Trainings in Prozent der FTP |
 | `src/format.js`, `src/krypto.js` | Prüfung und Verschlüsselung, von App und Werkzeugen genutzt |
 | `src/ui/` | Bildschirme |
 | `sw.js` | App-Hülle ohne Netz, holt immer zuerst die neueste Fassung |

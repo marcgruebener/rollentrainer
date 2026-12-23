@@ -77,7 +77,12 @@ class App {
   }
 
   bereiteVor(training) {
-    this.entwurf = erstelleFahrt(training, this.ftp().watt);
+    const { watt } = this.ftp();
+    if (watt === null) {
+      this.zeige('einstellungen', { hinweis: 'Zum Fahren fehlt noch deine FTP. Gib den Code ein oder trage sie unten von Hand ein.' });
+      return;
+    }
+    this.entwurf = erstelleFahrt(training, watt);
     this.rollenFehler = null;
     this.zeige('vorbereitung');
   }

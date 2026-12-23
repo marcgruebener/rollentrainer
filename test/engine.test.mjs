@@ -297,6 +297,15 @@ test('Hinweise: Satz bei 10, 5, 3-2-1, Wiederholung nur 3-2-1', () => {
   assert.equal(e.hinweis(f.fahrt), null);
 });
 
+test('Hinweise in der Pyramide: jede Stufe nach einer Pause mit 3-2-1, Wechsel ohne Pause ohne Hinweis', () => {
+  const schritt = (zweck, dauer, pct) => ({ typ: 'konstant', name: zweck, zweck, dauer, pct });
+  const stufen = [schritt('belastung', 30, 120), schritt('pause', 30, 50), schritt('belastung', 30, 115), schritt('belastung', 30, 100)];
+  const f = new Fahrer(training([block('Pyramide', 1, { schritte: stufen })])).start().fahre(50);
+  assert.equal(e.hinweis(f.fahrt), null);
+  assert.deepEqual(e.hinweis(f.fahre(8).fahrt), { art: 'wiederholung', stufe: 2, sekunden: 2 });
+  assert.equal(e.hinweis(f.fahre(30).fahrt), null);
+});
+
 test('Hinweis zeigt genau bei 10 s Rest die 10', () => {
   const f = new Fahrer(dreiBloecke()).start().fahre(49);
   assert.equal(e.hinweis(f.fahrt), null);
