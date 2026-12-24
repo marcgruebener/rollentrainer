@@ -22,8 +22,8 @@ export function baueHilfe(app) {
   const wurzel = h('main', { class: 'seite hell' }, kopfzeile('So funktioniert’s', { zurueck: () => app.zeige('heute') }),
     EINRICHTEN[geraeteArt()](),
     karte('Losfahren',
-      liste('Rolle einstecken und kurz antreten, damit sie aufwacht.', 'Zwift, die Wahoo-App und andere Trainings-Apps ganz schließen. Nur eine App kann die Rolle steuern.',
-        'Training wählen, „Rolle verbinden“ tippen, die KICKR auswählen, „Start“.', 'Die Rolle stellt die Watt selbst ein. Du trittst nur gleichmäßig weiter, am besten ohne zu schalten.')),
+      liste('Rolle einstecken und kurz antreten, damit sie aufwacht.', 'Zwift, die App des Herstellers und andere Trainings-Apps ganz schließen. Nur eine App kann die Rolle steuern.',
+        'Training wählen, „Rolle verbinden“ tippen, deine Rolle auswählen, „Start“.', 'Die Rolle stellt die Watt selbst ein. Du trittst nur gleichmäßig weiter, am besten ohne zu schalten.')),
     karte('Während der Fahrt',
       h('ul', { class: 'schritte' },
         h('li', {}, h('strong', {}, '−5 / +5'), ' macht alle restlichen Belastungen leichter oder schwerer. Bei kurzen Sprints sind es 25 W.'),
@@ -35,7 +35,7 @@ export function baueHilfe(app) {
         'Die 20 min etwas zurückhaltend beginnen. Ab der Hälfte steigern, wenn noch etwas geht. Der Durchschnitt steht oben rechts.', 'Nicht anhalten, sonst wird das Ergebnis ungenau.')),
     karte('Bitte beachten',
       h('p', {}, 'Fahr nur gesund. Hör sofort auf bei Brustschmerz, Schwindel oder Atemnot, die nicht zur Anstrengung passt. Mit Herz-Kreislauf-Erkrankung oder nach langer Pause vorher ärztlich abklären, besonders vor Test, Sprints und VO2max.'),
-      h('p', { class: 'leise' }, 'Gebaut für die Wahoo KICKR. Andere Rollen mit dem Bluetooth-Standard FTMS können funktionieren, sind aber nicht getestet.'),
+      h('p', { class: 'leise' }, 'Läuft mit smarten Rollen, die den Bluetooth-Standard FTMS können. Erprobt ist bisher die Wahoo KICKR. Ohne FTMS geht es nicht, laut Garmin betrifft das zum Beispiel Tacx NEO, NEO 2, NEO 2T, Flow und Vortex.'),
       h('p', { class: 'leise' }, 'Deine FTP und dein Verlauf bleiben auf diesem Gerät. Es gibt kein Konto und keine Aufzeichnung für Strava oder Garmin.')));
   return { wurzel };
 }
