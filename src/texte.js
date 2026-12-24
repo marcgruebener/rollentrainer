@@ -54,7 +54,7 @@ export function coachText(z) {
   const { schnittWatt, sollWatt, schnittKadenz } = z.belastung;
   const zeilen = [
     kopf,
-    `Dauer ${alsUhr(z.dauerMs / 1000)}, FTP ${z.ftp} W, Offset ${mitVorzeichen(z.offset)} W, ${z.ende === 'komplett' ? 'komplett' : 'vorzeitig beendet'}`,
+    `Dauer ${alsUhr(z.dauerMs / 1000)}, FTP ${z.ftp} W, Offset ${mitVorzeichen(z.offset)} W${z.sprintOffset == null ? '' : `, Sprint-Offset ${mitVorzeichen(z.sprintOffset)} W`}, ${z.ende === 'komplett' ? 'komplett' : 'vorzeitig beendet'}`,
   ];
   if (schnittWatt !== null) {
     const ziel = sollWatt === null ? '' : ` (Ziel ${sollWatt} W)`;

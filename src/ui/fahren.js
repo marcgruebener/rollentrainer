@@ -4,11 +4,12 @@ import { frage, h, s, setzeAttribut, setzeText } from './dom.js';
 import { zeichneProfil } from './profil.js';
 import { rollenText } from './rolle.js';
 import {
-  DATEN_ALT_MS, OFFSET_STUFE, WIDERSTAND_STUFE, aendereBlock, aendereOffset, aendereWiderstand, aendereWiederholung, aktuellerSchritt,
-  blockStand, gefahreneMs, hinweis, kannBlock, kannWiederholung, naechsterSchritt, pausiereFahrt, restSekunden, setzeFahrtFort,
-  ueberspringeSchritt, zeitleiste, zielwatt,
+  DATEN_ALT_MS, OFFSET_STUFE, SPRINT_OFFSET_STUFE, WIDERSTAND_STUFE, aendereBlock, aendereOffset, aendereSprintOffset, aendereWiderstand, aendereWiederholung, aktuellerSchritt,
+  blockStand, gefahreneMs, hinweis, istSprintPhase, kannBlock, kannWiederholung, naechsterSchritt, pausiereFahrt, restSekunden, setzeFahrtFort,
+  schnittImSchritt, ueberspringeSchritt, zeitleiste, zielwatt,
 } from '../engine.js';
 import { alsUhr, alsWatt, mitVorzeichen } from '../texte.js';
+import { istFtpTest } from '../ftp-test.js';
 
 const AUSSCHNITT_MS = 10 * 60000;
 const AUSSCHNITT_VORLAUF_MS = 2 * 60000;
@@ -64,7 +65,9 @@ function feldText(fahrt, schritt, ankuendigung) {
   return { name: schritt.name, zeit };
 }
 
-function zusatzText(schritt) {
+function zusatzText(fahrt, schritt) {
+  const schnitt = schritt.typ === 'frei' && istFtpTest(fahrt.training.id) ? schnittImSchritt(fahrt) : null;
+  if (schnitt !== null) return `Ø ${schnitt} W`;
   if (schritt.kadenz) return `${schritt.kadenz.join('–')} U/min`;
   if (schritt.hinweis) return schritt.hinweis;
   return schritt.name.includes(ZWECK_NAMEN[schritt.zweck]) ? '' : ZWECK_NAMEN[schritt.zweck];
@@ -82,7 +85,7 @@ function aktualisiereFeld(e, fahrt) {
   const ankuendigung = hinweis(fahrt);
   const text = feldText(fahrt, schritt, ankuendigung);
   setzeText(e.name, text.name);
-  setzeText(e.zusatz, fahrt.status === 'pausiert' || text.zaehlt ? '' : zusatzText(schritt));
+  setzeText(e.zusatz, fahrt.status === 'pausiert' || text.zaehlt ? '' : zusatzText(fahrt, schritt));
   setzeText(e.zeit, text.zeit);
   setzeAttribut(e.zeit, 'data-zeichen', text.zeit.length);
   setzeText(e.danach, danachText(fahrt));
@@ -104,11 +107,22 @@ function aktualisiereWerte(e, fahrt, jetzt) {
   setzeText(e.block.zahl, stand ? `${stand.block}/${stand.bloecke}` : '–');
 }
 
+/** Was die beiden Wattknöpfe gerade verstellen: Widerstand, Sprint oder normale Belastung. */
+function wattGriff(fahrt) {
+  if (aktuellerSchritt(fahrt).typ === 'frei') {
+    return { titel: `Widerstand ${fahrt.widerstand} %`, stufe: '', aendere: (r) => aendereWiderstand(fahrt, r * WIDERSTAND_STUFE) };
+  }
+  if (istSprintPhase(fahrt)) {
+    return { titel: `Sprint ${mitVorzeichen(fahrt.sprintOffset)} W`, stufe: SPRINT_OFFSET_STUFE, aendere: (r) => aendereSprintOffset(fahrt, r * SPRINT_OFFSET_STUFE) };
+  }
+  return { titel: `Belastung ${mitVorzeichen(fahrt.offset)} W`, stufe: OFFSET_STUFE, aendere: (r) => aendereOffset(fahrt, r * OFFSET_STUFE) };
+}
+
 function aktualisiereKnoepfe(e, fahrt) {
-  const frei = aktuellerSchritt(fahrt).typ === 'frei';
-  setzeText(e.wattTitel, frei ? `Widerstand ${fahrt.widerstand} %` : `Belastung ${mitVorzeichen(fahrt.offset)} W`);
-  setzeText(e.wattMinus, frei ? '−' : '−5');
-  setzeText(e.wattPlus, frei ? '+' : '+5');
+  const { titel, stufe } = wattGriff(fahrt);
+  setzeText(e.wattTitel, titel);
+  setzeText(e.wattMinus, `−${stufe}`);
+  setzeText(e.wattPlus, `+${stufe}`);
   e.wdhMinus.disabled = !kannWiederholung(fahrt, -1);
   e.wdhPlus.disabled = !kannWiederholung(fahrt, 1);
   e.blockMinus.disabled = !kannBlock(fahrt, -1);
@@ -143,7 +157,7 @@ class Verlauf {
     const von = this.#zoom ? Math.max(0, Math.min(gesamt - AUSSCHNITT_MS, Math.floor((jetztMs - AUSSCHNITT_VORLAUF_MS) / 1000) * 1000)) : 0;
     const bis = this.#zoom ? Math.min(gesamt, von + AUSSCHNITT_MS) : gesamt;
     const umfang = fahrt.abschnitte.map((a) => a.wiederholungen ?? 0).join();
-    const schluessel = [breite, hoehe, von, bis, fahrt.offset, fahrt.historie.length, umfang].join('|');
+    const schluessel = [breite, hoehe, von, bis, fahrt.offset, fahrt.sprintOffset, fahrt.historie.length, umfang].join('|');
     if (schluessel !== this.#schluessel) {
       this.#schluessel = schluessel;
       this.#bild = zeichneProfil(stuecke, { breite, hoehe, ftp: fahrt.ftp, mitAchse: true, mitKopf: true, von, bis });
@@ -173,7 +187,7 @@ function baueAktionen(app, fahrt) {
     app.nachEingriff();
   };
   return {
-    watt: eingriff((r) => (aktuellerSchritt(fahrt).typ === 'frei' ? aendereWiderstand(fahrt, r * WIDERSTAND_STUFE) : aendereOffset(fahrt, r * OFFSET_STUFE))),
+    watt: eingriff((r) => wattGriff(fahrt).aendere(r)),
     wdh: eingriff((r) => aendereWiederholung(fahrt, r)),
     block: eingriff((r) => aendereBlock(fahrt, r)),
     ueberspringe: eingriff(() => ueberspringeSchritt(fahrt, app.uhr.jetzt())),

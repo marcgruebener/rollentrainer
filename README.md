@@ -25,6 +25,7 @@ Reserve am Mac: dieselbe Adresse in Chrome öffnen, Code ebenfalls einmal eingeb
 | Knopf | Wirkung |
 |---|---|
 | −5 / +5 | Offset ab jetzt für alle restlichen Belastungen, nie für Pause, Ein- und Ausrollen |
+| −25 / +25 | erscheint bei kurzen Sprints (im Sprint und in der Pause davor), verstellt nur die Sprints |
 | −1 / +1 | Wiederholungen im laufenden und in allen folgenden Blöcken. In der Blockpause gilt der nächste Block |
 | Block − / + | letzten noch nicht begonnenen Block entfernen, bzw. einen samt Pause anhängen |
 | Überspringen | nur den laufenden Schritt, also z. B. die 30 s oder das Einrollen |
@@ -37,6 +38,13 @@ Reserve am Mac: dieselbe Adresse in Chrome öffnen, Code ebenfalls einmal eingeb
 - **Abschnitte ohne ERG** (20-min-Test): Aus −5 / +5 wird der Widerstand in 2-%-Stufen.
 - **Neu geladen oder abgestürzt:** Der Startbildschirm bietet das Fortsetzen an. Danach Rolle verbinden und Weiter.
 - Nach dem Training kopiert ein Knopf die Zusammenfassung für den Coach. Der Verlauf liegt nur auf dem Gerät.
+
+## Fassung ohne Coach
+
+`freunde/index.html` lädt dieselbe App mit `data-fassung="freunde"`: ohne Plan, ohne Code, mit eigener FTP, eigenem
+Speicher (`rollentrainer.freunde.`), Erklärung je Trainingsgruppe und Hilfeseite. Auf Android läuft sie in Chrome, auf
+dem iPhone in Bluefy. Der FTP-Test (`src/ftp-test.js`) rechnet 95 % des 20-min-Durchschnitts aus und übernimmt den Wert
+auf Tipp. Er gilt nur, wenn die 20 min voll gefahren sind und mindestens 95 % der Wattwerte ankamen.
 
 ## Trainings
 
@@ -93,6 +101,7 @@ Treten und Verbindungsabbruch, `&leiste=0` blendet sie aus.
 | `src/trainer-ftms.js`, `src/trainer-treiber.js`, `src/ftms-protokoll.js` | Verbindung, Befehlsfolge, Bytes. FTMS, als Reserve das ältere Wahoo-Merkmal |
 | `src/trainer-simulator.js` | Rolle für den Demomodus |
 | `src/bibliothek.js` | Eingebaute Trainings in Prozent der FTP |
+| `src/freunde-inhalt.js`, `src/ftp-test.js`, `src/geraet.js` | Fassung ohne Coach: Texte, FTP-Test, Gerätehinweise |
 | `src/format.js`, `src/krypto.js` | Prüfung und Verschlüsselung, von App und Werkzeugen genutzt |
 | `src/ui/` | Bildschirme |
 | `sw.js` | App-Hülle ohne Netz, holt immer zuerst die neueste Fassung |

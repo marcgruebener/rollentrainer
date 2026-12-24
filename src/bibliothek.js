@@ -9,6 +9,10 @@ const konstant = (name, zweck, dauer, pct, zusatz = {}) => ({ typ: 'konstant', n
 const rampe = (name, zweck, dauer, vonPct, bisPct) => ({ typ: 'rampe', name, zweck, dauer, vonPct, bisPct });
 const last = (dauer, pct, art, zusatz) => konstant(`${dauerText(dauer)} ${art}`, 'belastung', dauer, pct, zusatz);
 const pause = (dauer, pct = PAUSE_PCT) => konstant(`${dauerText(dauer)} locker`, 'pause', dauer, pct);
+/** Sprint alle 5 min: 8 s hart, Rest locker. Eigener Offset in der App. */
+const sprints = (wiederholungen, pausenPct) => block('Sprints', wiederholungen, [
+  last(8, 220, 'Sprint', { sprint: true, hinweis: 'Kadenz schon vorher hochziehen' }), pause(292, pausenPct),
+]);
 const block = (name, wiederholungen, schritte, zusatz = {}) => ({ typ: 'block', name, gruppe: 'haupt', wiederholungen, schritte, ...zusatz });
 const training = (kategorie, name, beschreibung, abschnitte) => ({
   id: `app-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name, kategorie, quelle: 'bibliothek', beschreibung, abschnitte,
@@ -57,8 +61,7 @@ const GA1 = [
   ]),
   training('GA1', 'GA1 mit Sprints 75 min', 'Grundlage mit 8 kurzen Antritten, dazwischen voll erholt.', [
     rampe('Einrollen', 'einrollen', 600, 45, 62), konstant('GA1', 'belastung', 1200, 62),
-    block('Antritte', 8, [last(10, 180, 'Antritt'), konstant('3:50 min GA1', 'pause', 230, 60)]),
-    konstant('GA1', 'belastung', 480, 62), rampe('Ausrollen', 'ausrollen', 300, 55, 45),
+    sprints(8, 60), rampe('Ausrollen', 'ausrollen', 300, 55, 45),
   ]),
 ];
 
@@ -164,10 +167,13 @@ const K3 = [k3(4, 5, 85), k3(3, 8, 83), k3(4, 8, 83), k3(3, 10, 82)];
 
 // ---------- SIT ----------
 
+/** Kurze Sprints bekommen den groben Offset. Ab 30 s wäre er zu viel auf einmal. */
+const KURZER_SPRINT_BIS_S = 20;
+const sprint = (dauer, pct) => last(dauer, pct, 'Sprint', dauer <= KURZER_SPRINT_BIS_S ? { sprint: true } : {});
 const sit = (wdh, dauer, pct, pausenDauer, text, pausenPct) => hart('SIT', `SIT ${wdh}x${dauer} s`, text,
-  intervalle('Sprints', wdh, [last(dauer, pct, 'Sprint'), pause(pausenDauer, pausenPct)]));
+  intervalle('Sprints', wdh, [sprint(dauer, pct), pause(pausenDauer, pausenPct)]));
 const kurzeSprints = (name, anzahl, wdh, dauer, pct, pausenDauer, text) => hart('SIT', name, text,
-  ...saetze(anzahl, wdh, () => [last(dauer, pct, 'Sprint'), pause(pausenDauer, 48)], 360));
+  ...saetze(anzahl, wdh, () => [sprint(dauer, pct), pause(pausenDauer, 48)], 360));
 
 const SIT = [
   kurzeSprints('sSIT 2x10x10 s', 2, 10, 10, 200, 50, 'Kurze Sprints, Einstieg mit zwei Sätzen.'),
@@ -182,7 +188,7 @@ const SIT = [
   sit(6, 30, 175, 240, 'Sechs lange Sprints mit 4 min Erholung.'),
   sit(6, 45, 150, 240, 'Sehr lange Sprints, brennt.'),
   hart('SIT', 'SIT-Pyramide 2x 10-20-30-20-10 s', 'Zwei Sätze, Pause wächst mit der Sprintlänge.',
-    intervalle('Pyramide', 2, [[10, 200, 60], [20, 185, 120], [30, 175, 180], [20, 185, 120], [10, 200, 360]].flatMap(([d, p, danach]) => [last(d, p, 'Sprint'), pause(danach)]))),
+    intervalle('Pyramide', 2, [[10, 200, 60], [20, 185, 120], [30, 175, 180], [20, 185, 120], [10, 200, 360]].flatMap(([d, p, danach]) => [last(d, p, 'Sprint', { sprint: true }), pause(danach)]))),
 ];
 
 // ---------- Priming ----------
@@ -193,17 +199,17 @@ const litPriming = (minuten) => training('Priming', `LIT-Priming ${minuten} min`
 
 const PRIMING = [
   litPriming(30), litPriming(45), litPriming(60),
-  training('Priming', 'LIT-Priming mit Antritten 60 min', 'Locker mit 4 Antritten von 10 s, ermüdet nicht.', [
-    rampe('Einrollen', 'einrollen', 600, 45, 60), konstant('LIT', 'belastung', 1800, 60),
-    block('Antritte', 4, [last(10, 150, 'Antritt'), pause(170, 56)]), rampe('Ausrollen', 'ausrollen', 480, 55, 45),
+  training('Priming', 'LIT-Priming mit Antritten 60 min', 'Locker mit 4 Sprints von 8 s, dazwischen voll erholt.', [
+    rampe('Einrollen', 'einrollen', 600, 45, 60), konstant('LIT', 'belastung', 1380, 60),
+    sprints(4, 56), rampe('Ausrollen', 'ausrollen', 420, 55, 45),
   ]),
   training('Priming', 'LIT-Priming mit Openern 45 min', 'Locker mit 3 × 1 min an der Schwelle.', [
     rampe('Einrollen', 'einrollen', 600, 45, 60), konstant('LIT', 'belastung', 1080, 60),
     block('Opener', 3, [last(60, 100, 'zügig'), pause(120, 55)]), rampe('Ausrollen', 'ausrollen', 480, 55, 45),
   ]),
   training('Priming', 'Priming mit Openern 40 min', 'Beine wecken, 1–2 Tage vor Rennen oder Test.', [
-    konstant('Einrollen', 'einrollen', 300, 50), konstant('GA1', 'belastung', 1500, 62),
-    block('Antritte', 3, [last(10, 150, 'Antritt'), pause(120, 56)]), konstant('Ausrollen', 'ausrollen', 210, 50),
+    konstant('Einrollen', 'einrollen', 300, 50), konstant('GA1', 'belastung', 1020, 62),
+    sprints(3, 56), konstant('Ausrollen', 'ausrollen', 180, 50),
   ]),
   training('Priming', 'Opener 20 min', 'Kurz und ohne Ermüdung, für den Vortag.', [
     rampe('Einrollen', 'einrollen', 600, 45, 62), block('Opener', 3, [last(30, 116, 'zügig'), pause(60)]), rampe('Ausrollen', 'ausrollen', 330, 55, 45),
@@ -228,4 +234,120 @@ const TESTS = [
   ]),
 ];
 
-export const BIBLIOTHEK = [...GA1, ...SST, ...OVER_UNDER, ...VO2, ...K3, ...SIT, ...PRIMING, ...TESTS];
+// ---------- Weitere Formate: feste Dauer mit gestuftem Einrollen ----------
+
+const ein = (dauer, pct = 55) => konstant('Einrollen', 'einrollen', dauer, pct);
+const stufen = (dauer, ...pcts) => pcts.map((pct, i) => konstant(`Stufe ${i + 1}`, 'einrollen', dauer, pct));
+const vorStart = (dauer = 300) => konstant('Locker bis Start', 'einrollen', dauer, 55);
+const locker = (dauer, pct = 55) => konstant('Locker', 'pause', dauer, pct);
+const aus = (dauer, pct = 52) => konstant('Ausrollen', 'ausrollen', dauer, pct);
+const viertelstundeEin = () => [ein(900), ...stufen(180, 60, 70, 80, 90), vorStart()];
+
+const kurzLang = (an, ab, wdh, anzahl, pct, pausenPct, blockpause, ende, text) => training('VO2max', `${an}/${ab} ${anzahl}x${wdh}`, text, [
+  ...viertelstundeEin(), ...saetze(anzahl, wdh, () => [last(an, pct, 'hart'), pause(ab, pausenPct)], blockpause), aus(ende),
+]);
+
+/** 1 min hart, dann 4 min Fatmax statt echter Pause. */
+const fatmaxWechsel = (anzahl, wdh, pct, rand, text) => training('VO2max', `Fatmax-Wechsel ${anzahl}x${wdh * 5} min`, text, [
+  ein(rand), ...saetze(anzahl, wdh, () => [last(60, pct, 'hart'), konstant('4 min Fatmax', 'pause', 240, 70)], 600), aus(rand, 55),
+]);
+
+const laktatabbau = (wdh, start, ende, text) => training('Over-Under', `Laktatabbau ${wdh}x4 min`, text, [
+  ein(start, 45), { ...block('Opener', 4, [konstant('30 s Opener', 'einrollen', 30, 125), konstant('30 s locker', 'einrollen', 30, 65)]), gruppe: 'opener' }, vorStart(),
+  block('Laktatabbau', wdh, [last(60, 115, 'drüber'), last(180, 85, 'drunter'), pause(180, 60)]), aus(ende, 45),
+]);
+
+const mitFatmax = (name, start, minuten, ende, text) => training('GA1', name, text, [
+  ein(start), ...minuten.flatMap((min, i) => [...(i > 0 ? [locker(600)] : []), last(min * 60, 70, 'Fatmax')]), aus(ende, 55),
+]);
+
+const kadenzProgramm = (minuten, start, ende) => training('GA1', `GA1 mit Kadenzprogramm ${minuten} min`, 'Locker, mit schnellen Beinen: 4 × 1 min und eine Treppe abwärts.', [
+  ein(start),
+  block('Schnelle Beine', 4, [last(60, 80, 'schnell', { kadenz: [110, 115] }), konstant('2 min locker', 'pause', 120, 55, { kadenz: [80, 90] })]),
+  locker(600),
+  ...[[90, 110, 115], [80, 100, 105], [70, 95, 100], [60, 90, 95]].map(([pct, von, bis], i) => konstant(`Treppe ${i + 1}`, 'belastung', 180, pct, { kadenz: [von, bis] })),
+  aus(ende, 45),
+]);
+
+const dreimalAcht = () => [ein(3600), ...stufen(120, 60, 75, 90), vorStart(), ...saetze(3, 8, () => [last(30, 125, 'hart'), pause(30, 55)]), locker(600, 45)];
+
+const WEITERE = [
+  ga1(150, 60), ga1(180, 60), ga1(240, 60), ga1(300, 60), ga1(360, 60),
+  training('GA1', 'Fatmax 60 min', 'Eine Stunde am Stück am oberen Rand der Grundlage.', [konstant('Fatmax', 'belastung', 3600, 72, { kadenz: [85, 95] })]),
+  training('GA1', 'Fatmax 150 min', 'Kurz wecken, dann 2 h Fatmax am Stück.', [
+    ein(600), block('Wecken', 3, [last(60, 80, 'zügig'), last(60, 95, 'zügig'), pause(60, 55)]), locker(60),
+    konstant('Fatmax', 'belastung', 7200, 70, { kadenz: [85, 95] }), aus(600, 55),
+  ]),
+  mitFatmax('GA1 mit Fatmax 2x10 60 min', 1200, [10, 10], 600, 'Grundlage mit 2 × 10 min etwas zügiger.'),
+  mitFatmax('GA1 mit Fatmax 20-10 90 min', 1800, [20, 10], 1200, 'Grundlage mit 20 und 10 min etwas zügiger.'),
+  mitFatmax('GA1 mit Fatmax 4x10 120 min', 1200, [10, 10, 10, 10], 1800, 'Grundlage mit 4 × 10 min etwas zügiger.'),
+  mitFatmax('GA1 mit Fatmax 20-10-10 120 min', 1800, [20, 10, 10], 1800, 'Grundlage mit 20, 10 und 10 min etwas zügiger.'),
+  kadenzProgramm(60, 900, 660), kadenzProgramm(120, 2100, 3060),
+
+  training('SST', 'SST 2x25', '2 × 25 min Sweetspot, gleichmäßig.', [ruhigEin(), intervalle('SST', 2, [last(1500, 91, 'SST'), pause(300)]), ausrollen()]),
+  training('SST', 'SST 3x8', '3 × 8 min Sweetspot, der kürzeste Einstieg.', [
+    ein(900), ...stufen(120, 60, 75, 90), vorStart(), block('SST', 3, [last(480, 91, 'SST'), pause(300, 55)]), aus(600, 55),
+  ]),
+  training('SST', 'SST mit hartem Start 3x10', 'Je Intervall 30 s hart, dann 9:30 min Sweetspot.', [
+    ein(1200), ...stufen(120, 60, 75, 90), vorStart(), block('SST', 3, [last(30, 150, 'harter Start'), last(570, 89, 'SST'), pause(300, 55)]), aus(2640, 55),
+  ]),
+  training('SST', 'Progressiv 3 h', 'Nach einer Stunde locker vier Stufen bis knapp unter die Schwelle.', [
+    ein(3600, 50), konstant('Progressiv 1', 'belastung', 1800, 67), konstant('Progressiv 2', 'belastung', 900, 82),
+    konstant('Progressiv 3', 'belastung', 900, 92), konstant('Progressiv 4', 'belastung', 900, 97), aus(2700, 45),
+  ]),
+  training('SST', '30/30 3x8 + SST 3x20', 'Viereinhalb Stunden: erst VO2max, dann SST in drei steigenden Stufen.', [
+    ...dreimalAcht(), ...[90, 95, 97].flatMap((pct) => [last(1200, pct, 'SST'), locker(300)]), aus(4800, 55),
+  ]),
+
+  kurzLang(30, 30, 6, 3, 125, 52, 180, 240, 'Drei kurze Blöcke, passt in eine Stunde.'),
+  kurzLang(30, 30, 20, 3, 125, 52, 480, 2520, 'Drei sehr lange Blöcke, nur bei Topform.'),
+  kurzLang(30, 15, 11, 3, 120, 65, 300, 1395, 'Drei Blöcke mit sehr kurzer Pause.'),
+  kurzLang(40, 20, 10, 4, 120, 52, 480, 1440, 'Vier volle Blöcke, extrem fordernd.'),
+  training('VO2max', '30/30 3x8 + Fatmax 3x20', 'Viereinhalb Stunden: erst VO2max, dann 3 × 20 min Fatmax.', [
+    ...dreimalAcht(), block('Fatmax', 3, [last(1200, 72, 'Fatmax'), pause(300, 55)]), aus(4800, 55),
+  ]),
+  fatmaxWechsel(2, 4, 125, 1200, 'Jede fünfte Minute hart, dazwischen Fatmax statt Pause.'),
+  fatmaxWechsel(4, 4, 125, 1200, 'Vier Blöcke, jede fünfte Minute hart.'),
+  fatmaxWechsel(2, 5, 130, 1800, 'Zwei längere Blöcke, die Minuten etwas härter.'),
+
+  training('VO2max', '6x4 min', 'Sechs Intervalle mit nur 2 min Pause.', [
+    ein(900, 45), ...stufen(180, 60, 75, 90), vorStart(), block('VO2max', 6, [last(240, 107, 'hart'), pause(120, 52)]), aus(1500, 45),
+  ]),
+  training('VO2max', 'Harter Start 5x4 min', 'Erste Minute hart, dann halten. Lange Pausen.', [
+    ein(900, 45), ...stufen(60, 60, 70, 80, 90), vorStart(), block('VO2max', 5, [last(60, 122, 'harter Start'), last(180, 107, 'halten'), pause(300, 52)]), aus(360, 45),
+  ]),
+  training('VO2max', 'Harter Start 5x2 min', 'Die kleine Fassung: 1 min hart, 1 min halten.', [
+    ein(900, 45), konstant('Stufe 1', 'einrollen', 180, 60), ...stufen(120, 70, 80, 90).map((s, i) => ({ ...s, name: `Stufe ${i + 2}` })), vorStart(),
+    block('VO2max', 5, [last(60, 127, 'harter Start'), last(60, 108, 'halten'), pause(180, 52)]), aus(360, 45),
+  ]),
+  training('VO2max', 'Harter Start 2x5 + 3x5 min', 'Erste 90 s hart, dann halten. Nach zwei Intervallen eine längere Pause.', [
+    ein(600, 45), konstant('Stufe 1', 'einrollen', 120, 82), ...stufen(60, 87, 92, 100).map((s, i) => ({ ...s, name: `Stufe ${i + 2}` })), vorStart(),
+    ...[2, 3].flatMap((wdh, i) => [...(i > 0 ? [konstant('Blockpause', 'pause', 300, 55)] : []),
+      block(`Block ${i + 1}`, wdh, [last(90, 122, 'harter Start'), last(210, 110, 'halten'), pause(240, 52)])]),
+    aus(300, 55),
+  ]),
+
+  hart('Over-Under', 'Over-Unders 2x28', 'Je Block 7 × (2 min drüber / 2 min drunter). Zweiter Block etwas härter.',
+    ...saetze(2, 7, (i) => [last(120, [103, 106][i], 'drüber'), last(120, [85, 86][i], 'drunter')])),
+  laktatabbau(4, 780, 600, '1 min über der Schwelle, dann 3 min zügig statt Pause. Einstieg.'),
+  laktatabbau(6, 1200, 1140, '1 min über der Schwelle, dann 3 min zügig statt Pause.'),
+
+  training('SIT', 'SIT aus schwerem Gang 8x20 s', 'Im schweren Gang langsam antreten, dann beschleunigen. Dazwischen 8 min locker.', [
+    ein(600, 65), block('Sprints', 8, [last(20, 175, 'Sprint', { sprint: true, hinweis: 'Schwerer Gang' }), pause(480, 55)]), aus(800, 65),
+  ]),
+  training('SIT', 'SIT 3x3x30 s', 'Drei Sätze mit 3 × 30 s, dazwischen 4 min locker.', [
+    ein(900), ...saetze(3, 3, () => [last(30, 140, 'Sprint'), pause(240, 62)], 600), aus(870, 55),
+  ]),
+  hart('SIT', 'SIT-Pyramide 3x 10-20-30-20-10 s', 'Drei Sätze, 3 min Pause zwischen den Sprints.',
+    intervalle('Pyramide', 3, [[10, 180], [20, 180], [30, 180], [20, 180], [10, 300]].flatMap(([d, danach]) => [last(d, 185, 'Sprint', { sprint: true }), pause(danach)]))),
+
+  training('Priming', 'Vorbelastung 55 min', 'Locker mit 5 × 1 min knapp unter der Schwelle.', [
+    ein(1200, 60), block('Vorbelastung', 5, [last(60, 95, 'zügig'), pause(180, 50)]), aus(900, 40),
+  ]),
+  training('Priming', 'Vorbelastung 90 min', '3 × 3 min zügig, später 4 × 1 min hart. Weckt die Beine vor dem Rennen.', [
+    ein(1200), block('Zügig', 3, [last(180, 90, 'zügig'), pause(180, 55)]), locker(900, 60),
+    block('Hart', 4, [last(60, 125, 'hart'), pause(60, 55)]), aus(1740, 55),
+  ]),
+];
+
+export const BIBLIOTHEK = [...GA1, ...SST, ...OVER_UNDER, ...VO2, ...K3, ...SIT, ...PRIMING, ...WEITERE, ...TESTS];

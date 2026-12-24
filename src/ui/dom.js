@@ -59,3 +59,19 @@ export function frage(text, ja, nein = 'Zurück') {
     huelle.querySelector('button').focus();
   });
 }
+
+/** Text in die Zwischenablage. Der zweite Weg greift, wo der Browser den ersten sperrt. */
+export async function kopiere(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const feld = h('textarea', { class: 'unsichtbar', readonly: true }, text);
+    document.body.append(feld);
+    feld.select();
+    feld.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    feld.remove();
+    return ok;
+  }
+}

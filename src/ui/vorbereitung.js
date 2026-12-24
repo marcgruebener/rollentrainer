@@ -4,7 +4,8 @@ import { h, setzeText } from './dom.js';
 import { grossesProfil, kopfzeile, regler } from './bausteine.js';
 import { rollenKarte } from './rolle.js';
 import {
-  OFFSET_MAX, OFFSET_STUFE, aendereBlock, aendereOffset, aendereWiederholung, gesamtMs, gruppen, kannBlock, kannWiederholung, wattBei,
+  OFFSET_MAX, OFFSET_STUFE, SPRINT_OFFSET_MAX, SPRINT_OFFSET_STUFE, aendereBlock, aendereOffset, aendereSprintOffset, aendereWiederholung,
+  gesamtMs, gruppen, hatSprints, kannBlock, kannWiederholung, wattBei,
 } from '../engine.js';
 import { alsDauer, alsUhr, alsWatt, mitVorzeichen } from '../texte.js';
 
@@ -34,6 +35,9 @@ function ablauf(fahrt) {
   });
 }
 
+/** Reine Tests ohne ERG haben nichts, worauf ein Offset wirken könnte. */
+const hatZielwatt = (fahrt) => fahrt.abschnitte.some((a) => (a.schritte ?? [a]).some((s) => s.zweck === 'belastung' && s.typ !== 'frei'));
+
 export function baueVorbereitung(app) {
   const { entwurf: fahrt } = app;
   const { training } = fahrt;
@@ -46,8 +50,10 @@ export function baueVorbereitung(app) {
   const namen = gruppen(fahrt);
   const alleRegler = [
     ...namen.flatMap((g) => reglerFuerGruppe(fahrt, g, namen.length > 1, () => aktualisiere())),
-    regler('Offset Belastung', () => ({ text: `${mitVorzeichen(fahrt.offset)} W`, minus: fahrt.offset > -OFFSET_MAX, plus: fahrt.offset < OFFSET_MAX }),
-      (d) => { aendereOffset(fahrt, d * OFFSET_STUFE); aktualisiere(); }),
+    ...(hatZielwatt(fahrt) ? [regler('Offset Belastung', () => ({ text: `${mitVorzeichen(fahrt.offset)} W`, minus: fahrt.offset > -OFFSET_MAX, plus: fahrt.offset < OFFSET_MAX }),
+      (d) => { aendereOffset(fahrt, d * OFFSET_STUFE); aktualisiere(); })] : []),
+    ...(hatSprints(fahrt) ? [regler('Offset Sprints', () => ({ text: `${mitVorzeichen(fahrt.sprintOffset)} W`, minus: fahrt.sprintOffset > -SPRINT_OFFSET_MAX, plus: fahrt.sprintOffset < SPRINT_OFFSET_MAX }),
+      (d) => { aendereSprintOffset(fahrt, d * SPRINT_OFFSET_STUFE); aktualisiere(); })] : []),
   ];
   function aktualisiere() {
     alleRegler.forEach((r) => r.aktualisiere());
@@ -68,7 +74,7 @@ export function baueVorbereitung(app) {
     h('p', { class: 'dauer' }, dauer, ` · ${training.kategorie} · FTP ${fahrt.ftp} W`, training.hfBand ? ` · Puls ${training.hfBand.join('–')}` : ''),
     training.beschreibung ? h('p', {}, training.beschreibung) : null,
     profil.kasten,
-    h('section', { class: 'karte' }, alleRegler.map((r) => r.element)),
+    alleRegler.length > 0 ? h('section', { class: 'karte' }, alleRegler.map((r) => r.element)) : null,
     rolle.element, start, ohne,
     h('h2', { class: 'abschnitt' }, 'Ablauf'), liste);
   return { wurzel, aktualisiereRolle, schliesse: profil.schliesse };

@@ -408,3 +408,35 @@ test('Opener im Einrollen bleiben von Offset, Wiederholung und Block unberührt'
   assert.deepEqual(wdh(f.fahrt), [3, 9, 9]);
   assert.deepEqual([e.blockStand(f.fahrt).block, e.blockStand(f.fahrt).bloecke], [1, 2]);
 });
+
+test('Sprints haben einen eigenen Offset, Knöpfe gelten ihnen ab der Pause davor', () => {
+  const lit = { typ: 'konstant', name: 'LIT', zweck: 'belastung', dauer: 60, pct: 60 };
+  const sprint = { typ: 'konstant', name: 'Sprint', zweck: 'belastung', dauer: 8, pct: 220, sprint: true };
+  const locker = { typ: 'konstant', name: 'locker', zweck: 'pause', dauer: 52, pct: 56 };
+  const sprints = { typ: 'block', name: 'Sprints', gruppe: 'haupt', wiederholungen: 2, schritte: [sprint, locker] };
+  const f = new Fahrer(training([lit, sprints, { ...lit, name: 'Schluss' }])).start().fahre(10);
+  const [grund, hart] = [e.zielwatt(f.fahrt), e.wattBei(f.fahrt, sprint, 0)];
+  assert.equal(e.istSprintPhase(f.fahrt), false, 'im LIT-Teil');
+  e.aendereOffset(f.fahrt, 5);
+  e.aendereSprintOffset(f.fahrt, 50);
+  assert.equal(e.zielwatt(f.fahrt), grund + 5);
+  f.fahre(50);
+  assert.equal(e.istSprintPhase(f.fahrt), true);
+  assert.equal(e.zielwatt(f.fahrt), hart + 50);
+  f.fahre(8);
+  assert.equal(e.istSprintPhase(f.fahrt), true, 'Pause vor dem nächsten Sprint');
+  e.aendereSprintOffset(f.fahrt, -100);
+  f.fahre(52);
+  assert.equal(e.zielwatt(f.fahrt), hart - 50);
+  f.fahre(8);
+  assert.equal(e.istSprintPhase(f.fahrt), false, 'Pause vor normaler Belastung');
+  assert.equal(e.zusammenfassung(f.fahrt).sprintOffset, -50);
+  for (let i = 0; i < 20; i += 1) e.aendereSprintOffset(f.fahrt, 50);
+  assert.equal(f.fahrt.sprintOffset, e.SPRINT_OFFSET_MAX);
+});
+
+test('Gespeicherte Fahrt ohne Sprint-Offset bleibt fahrbar', () => {
+  const f = new Fahrer(dreiBloecke()).start().fahre(70);
+  delete f.fahrt.sprintOffset;
+  assert.equal(e.oeffneGespeicherteFahrt(f.fahrt).sprintOffset, 0);
+});

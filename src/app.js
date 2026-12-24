@@ -15,11 +15,15 @@ import { baueVorbereitung } from './ui/vorbereitung.js';
 import { baueFahren } from './ui/fahren.js';
 import { baueDanach } from './ui/danach.js';
 import { baueEinstellungen } from './ui/einstellungen.js';
+import { baueStart } from './ui/start.js';
+import { baueHilfe } from './ui/hilfe.js';
+import { werteFtpTestAus } from './ftp-test.js';
 
 const TAKT_MS = 250;
 const SICHERN_MS = 5000;
 const ABGLEICH_ABSTAND_MS = 60000;
 const BILDSCHIRME = { heute: baueHeute, vorbereitung: baueVorbereitung, fahren: baueFahren, danach: baueDanach, einstellungen: baueEinstellungen };
+const BILDSCHIRME_OHNE_COACH = { ...BILDSCHIRME, heute: baueStart, hilfe: baueHilfe };
 const WACHE_BILDSCHIRME = ['vorbereitung', 'fahren'];
 
 class App {
@@ -29,13 +33,16 @@ class App {
   #datum = lokalesDatum();
   #abgleichLauf = null;
 
-  constructor({ demo }) {
+  /** ohneCoach: Fassung für Freunde unter freunde/, ohne Plan und Code, mit eigener FTP und eigenem Speicher. */
+  constructor({ demo, ohneCoach = false }) {
     this.demo = demo;
-    this.speicher = new Speicher(demo ? 'rollentrainer.demo.' : 'rollentrainer.');
+    this.ohneCoach = ohneCoach;
+    this.bildschirme = ohneCoach ? BILDSCHIRME_OHNE_COACH : BILDSCHIRME;
+    this.speicher = new Speicher(`rollentrainer.${ohneCoach ? 'freunde.' : ''}${demo ? 'demo.' : ''}`);
     this.uhr = new Uhr();
     this.wach = new Wachhalten(this.speicher);
     this.trainer = demo ? new SimulatorTrainer() : new FtmsTrainer();
-    this.plan = demo ? demoPlan(lokalesDatum(), new Date().toISOString()) : this.#gespeicherterPlan();
+    this.plan = ohneCoach ? null : demo ? demoPlan(lokalesDatum(), new Date().toISOString()) : this.#gespeicherterPlan();
     this.abgleich = { laeuft: false, ergebnis: null, zeit: 0 };
     this.rollenFehler = null;
     this.nurFluechtig = false;
@@ -58,6 +65,7 @@ class App {
     setInterval(() => this.takt(), TAKT_MS);
     document.addEventListener('visibilitychange', () => this.#beiSichtbarkeit());
     window.addEventListener('pagehide', () => this.#beimVerlassen());
+    if (this.ohneCoach) this.#beachteZurueckTaste();
     this.zeige('heute');
     this.gleicheAb();
   }
@@ -70,9 +78,10 @@ class App {
     else this.wach.aus();
     this.#bildName = name;
     document.body.dataset.bild = name;
-    this.#bild = BILDSCHIRME[name](this, daten);
+    this.#bild = this.bildschirme[name](this, daten);
     document.getElementById('app').replaceChildren(this.#bild.wurzel);
     window.scrollTo(0, 0);
+    if (this.ohneCoach && name !== 'heute' && !history.state?.innen) history.pushState({ innen: true }, '');
     this.#bild.aktualisiere?.();
   }
 
@@ -146,6 +155,8 @@ class App {
   #legeAb() {
     beendeFahrt(this.fahrt, this.uhr.jetzt());
     const eintrag = zusammenfassung(this.fahrt);
+    const ftpTest = this.ohneCoach ? werteFtpTestAus(this.fahrt) : null;
+    if (ftpTest) eintrag.ftpTest = ftpTest;
     this.fahrt = null;
     this.speicher.ergaenzeVerlauf(eintrag);
     this.speicher.loesche('fahrt');
@@ -168,7 +179,7 @@ class App {
   async verbindeRolle() {
     this.rollenFehler = null;
     if (!this.trainer.constructor.istVerfuegbar()) {
-      this.rollenFehler = 'Dieser Browser kann kein Bluetooth. Am iPhone in Bluefy öffnen, am Mac in Chrome.';
+      this.rollenFehler = 'Dieser Browser kann kein Bluetooth. Am iPhone in Bluefy öffnen, auf Android und am Computer in Chrome.';
     } else {
       try {
         await this.trainer.verbinde();
@@ -196,9 +207,10 @@ class App {
     return geltendeFtp(this.plan, this.speicher.lies('ftpHand'));
   }
 
-  setzeFtp(watt) {
+  /** art: hand | geschaetzt | test. Nur die Fassung ohne Coach zeigt sie an. */
+  setzeFtp(watt, art = 'hand') {
     if (watt === null) this.speicher.loesche('ftpHand');
-    else this.speicher.schreibe('ftpHand', { watt, coachBeiEingabe: this.plan?.ftp.watt ?? null });
+    else this.speicher.schreibe('ftpHand', { watt, coachBeiEingabe: this.plan?.ftp.watt ?? null, art, am: lokalesDatum() });
     this.#bild.aktualisierePlan?.();
   }
 
@@ -215,7 +227,7 @@ class App {
   }
 
   async #fuehreAbgleichAus() {
-    if (this.demo) {
+    if (this.demo || this.ohneCoach) {
       this.abgleich = { laeuft: false, ergebnis: 'gleich', zeit: Date.now() };
       return 'gleich';
     }
@@ -245,6 +257,18 @@ class App {
     if (Date.now() - this.abgleich.zeit > ABGLEICH_ABSTAND_MS) this.gleicheAb();
   }
 
+  /** Die Zurück-Taste von Android führt auf den Startbildschirm statt aus der App. Beim Fahren tut sie nichts. */
+  #beachteZurueckTaste() {
+    window.addEventListener('popstate', () => {
+      if (this.#bildName === 'heute') return;
+      if (this.#bildName === 'fahren') history.pushState({ innen: true }, '');
+      else this.zeige('heute');
+    });
+    window.addEventListener('beforeunload', (ereignis) => {
+      if (this.fahrt?.status === 'laeuft') ereignis.preventDefault();
+    });
+  }
+
   #beimVerlassen() {
     if (!this.fahrt) return;
     this.#sichere();
@@ -253,8 +277,9 @@ class App {
 }
 
 const parameter = new URLSearchParams(location.search);
-const app = new App({ demo: parameter.has('demo') });
+const ohneCoach = document.documentElement.dataset.fassung === 'freunde';
+const app = new App({ demo: parameter.has('demo'), ohneCoach });
 app.beginne();
 if (app.demo) globalThis.demoApp = app; // nur zum Prüfen im Demomodus
 if (app.demo && parameter.get('leiste') !== '0') import('./ui/demo-leiste.js').then(({ baueDemoLeiste }) => baueDemoLeiste(app));
-if ('serviceWorker' in navigator && !app.demo) navigator.serviceWorker.register('sw.js').catch(() => { /* Bluefy kann das evtl. nicht, die App läuft auch so */ });
+if ('serviceWorker' in navigator && !app.demo) navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(() => { /* Bluefy kann das evtl. nicht, die App läuft auch so */ });

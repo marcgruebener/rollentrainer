@@ -3,6 +3,8 @@
 
 export const OFFSET_STUFE = 5;
 export const OFFSET_MAX = 100;
+export const SPRINT_OFFSET_STUFE = 25;
+export const SPRINT_OFFSET_MAX = 300;
 export const WIDERSTAND_STUFE = 2;
 export const WIDERSTAND_START = 30;
 export const STILLSTAND_MS = 5000;
@@ -35,6 +37,7 @@ export function erstelleFahrt(training, ftp) {
     training: kopf,
     ftp,
     offset: 0,
+    sprintOffset: 0,
     widerstand: WIDERSTAND_START,
     abschnitte: abschnitte.map((a) => (a.typ === 'block' ? vererbeVorgaben(a) : a)),
     pos: { a: 0, w: 0, s: 0 },
@@ -56,11 +59,12 @@ export function erstelleFahrt(training, ftp) {
 /** Gespeicherte Fahrt nach Neuladen: steht immer auf Pause, die Lücke zählt nicht als Trainingszeit. */
 export function stelleFahrtWiederHer(gespeichert) {
   const fahrt = kopiere(gespeichert);
-  if (fahrt.status === 'laeuft') fahrt.status = 'pausiert';
+  if (fahrt.status === 'laeuft') pausiereFahrt(fahrt);
   if (fahrt.status === 'pausiert') fahrt.pauseGrund = 'hand';
   fahrt.letzterTick = null;
   fahrt.stehtSeit = null;
   fahrt.messung = null;
+  fahrt.sprintOffset ??= 0;
   return fahrt;
 }
 
@@ -117,11 +121,17 @@ function pctBei(schritt, ms) {
   return schritt.vonPct + (schritt.bisPct - schritt.vonPct) * Math.min(1, sekunde / schritt.dauer);
 }
 
+/** Sprints haben einen eigenen Offset, alle anderen Belastungen teilen sich den normalen. */
+function offsetFuer(fahrt, schritt) {
+  if (schritt.zweck !== 'belastung') return 0;
+  return schritt.sprint ? fahrt.sprintOffset : fahrt.offset;
+}
+
 /** Zielwatt eines Schritts. Der Offset wirkt nur auf Belastung, frei hat kein Ziel. */
 export function wattBei(fahrt, schritt, ms) {
   if (schritt.typ === 'frei') return null;
   const basis = Math.round((pctBei(schritt, ms) * fahrt.ftp) / 100);
-  return Math.max(0, basis + (schritt.zweck === 'belastung' ? fahrt.offset : 0));
+  return Math.max(0, basis + offsetFuer(fahrt, schritt));
 }
 
 export function zielwatt(fahrt) {
@@ -148,6 +158,7 @@ export function starteFahrt(fahrt, jetzt) {
 
 export function pausiereFahrt(fahrt, grund = 'hand') {
   if (fahrt.status !== 'laeuft' && fahrt.status !== 'pausiert') return;
+  if (fahrt.status === 'laeuft') fahrt.summen.pausen = (fahrt.summen.pausen ?? 0) + 1;
   fahrt.status = 'pausiert';
   fahrt.pauseGrund = grund;
 }
@@ -157,12 +168,22 @@ export function setzeFahrtFort(fahrt, jetzt) {
   Object.assign(fahrt, { status: 'laeuft', pauseGrund: null, letzterTick: jetzt, schonfristBis: jetzt + SCHONFRIST_MS, stehtSeit: null });
 }
 
+/** Im freien Abschnitt je Minute [Wattmillisekunden, Millisekunden], daraus liest der FTP-Test die Einteilung. */
+function zaehleMinute(fahrt, wattMs, ms) {
+  const minuten = (fahrt.summen.minuten ??= []);
+  const nr = Math.floor(fahrt.imSchrittMs / 60000);
+  while (minuten.length <= nr) minuten.push([0, 0]);
+  minuten[nr][0] += wattMs;
+  minuten[nr][1] += ms;
+}
+
 function zaehleMessung(fahrt, ms, jetzt) {
   const { messung, summen } = fahrt;
   if (!messung || jetzt - messung.zeit > DATEN_ALT_MS) return;
   if (messung.watt !== null) {
     summen.messMs += ms;
     summen.wattMs += messung.watt * ms;
+    if (aktuellerSchritt(fahrt).typ === 'frei') zaehleMinute(fahrt, messung.watt * ms, ms);
   }
   if (messung.kadenz !== null) {
     summen.kadenzMessMs += ms;
@@ -183,7 +204,7 @@ function historieneintrag(fahrt, uebersprungen) {
     dauerMs: fahrt.imSchrittMs,
     vonWatt: wattBei(fahrt, schritt, 0),
     bisWatt: wattBei(fahrt, schritt, fahrt.imSchrittMs),
-    offset: fahrt.offset,
+    offset: schritt.sprint ? fahrt.sprintOffset : fahrt.offset,
     uebersprungen,
     ...fahrt.summen,
   };
@@ -260,6 +281,21 @@ export function beendeFahrt(fahrt, jetzt) {
 
 export function aendereOffset(fahrt, delta) {
   fahrt.offset = begrenze(fahrt.offset + delta, -OFFSET_MAX, OFFSET_MAX);
+}
+
+export function aendereSprintOffset(fahrt, delta) {
+  fahrt.sprintOffset = begrenze(fahrt.sprintOffset + delta, -SPRINT_OFFSET_MAX, SPRINT_OFFSET_MAX);
+}
+
+export function hatSprints(fahrt) {
+  return fahrt.abschnitte.some((a) => (a.schritte ?? [a]).some((s) => s.sprint));
+}
+
+/** Im Sprint und in der Pause davor gelten die Wattknöpfe dem Sprint, sonst der normalen Belastung. */
+export function istSprintPhase(fahrt) {
+  let pos = fahrt.status === 'fertig' ? null : fahrt.pos;
+  while (pos && schrittAn(fahrt, pos).zweck === 'pause') pos = naechstePos(fahrt, pos);
+  return pos !== null && schrittAn(fahrt, pos).sprint === true;
 }
 
 export function aendereWiderstand(fahrt, delta) {
@@ -482,6 +518,11 @@ function fasseSatzZusammen(fahrt, a) {
   return { ...satz, wiederholungen, gefahren: wiederholungen.filter((w) => w.vollstaendig).length, geplant: abschnitt.wdhPlan };
 }
 
+/** Durchschnitt des laufenden Schritts, solange es Messwerte gibt. */
+export function schnittImSchritt(fahrt) {
+  return mittel(fahrt.summen.wattMs, fahrt.summen.messMs);
+}
+
 export function zusammenfassung(fahrt) {
   const belastungen = fahrt.historie.filter((e) => e.zweck === 'belastung');
   const indizes = [...new Set(belastungen.map((e) => e.a))];
@@ -494,6 +535,7 @@ export function zusammenfassung(fahrt) {
     ende: fahrt.ende,
     ftp: fahrt.ftp,
     offset: fahrt.offset,
+    sprintOffset: hatSprints(fahrt) ? fahrt.sprintOffset : null,
     dauerMs: gefahreneMs(fahrt),
     belastung: fasseZusammen(belastungen),
     saetze: indizes.map((a) => fasseSatzZusammen(fahrt, a)),

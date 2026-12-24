@@ -3,6 +3,7 @@
 import { h, setzeText } from './dom.js';
 import { kopfzeile, meldung } from './bausteine.js';
 import { rollenKarte } from './rolle.js';
+import { ftpKarteOhneCoach } from './ftp.js';
 import { istCodeGueltig, normalisiereCode } from '../krypto.js';
 import { istFtpGueltig } from '../format.js';
 import { planAlter } from '../plan-logik.js';
@@ -124,7 +125,7 @@ function wachKarte(app) {
   const test = wachTest(app, aktualisiere);
   aktualisiere();
   const element = karte('Bildschirm wachhalten', gesamt, h('ul', { class: 'leise' }, standard, bluefy), test.knopf, test.ausgabe, umschalter,
-    h('p', { class: 'leise' }, 'Zum Testen in iOS die automatische Sperre kurz auf 30 Sekunden stellen. Geht der Bildschirm trotzdem aus, die Bluefy-Variante umstellen und noch einmal testen.'));
+    app.ohneCoach && !app.wach.hatBluefy ? null : h('p', { class: 'leise' }, 'Zum Testen in iOS die automatische Sperre kurz auf 30 Sekunden stellen. Geht der Bildschirm trotzdem aus, die Bluefy-Variante umstellen und noch einmal testen.'));
   return { element, aktualisiere, schliesse: test.schliesse };
 }
 
@@ -136,17 +137,17 @@ function verlaufKarte(app) {
 }
 
 export function baueEinstellungen(app, { hinweis = null } = {}) {
-  const plan = planKarte(app);
-  const ftp = ftpKarte(app);
+  const plan = app.ohneCoach ? null : planKarte(app);
+  const ftp = app.ohneCoach ? ftpKarteOhneCoach(app) : ftpKarte(app);
   const wach = wachKarte(app);
   const rolle = rollenKarte(app);
   app.wach.beiAenderung = wach.aktualisiere;
   const wurzel = h('main', { class: 'seite hell' }, kopfzeile('Einstellungen', { zurueck: () => app.zeige('heute') }),
-    hinweis ? meldung(hinweis, 'achtung') : null, codeKarte(app), plan.element, ftp.element, h('h2', { class: 'abschnitt' }, 'Rolle'), rolle.element, wach.element, verlaufKarte(app));
+    hinweis ? meldung(hinweis, 'achtung') : null, app.ohneCoach ? null : codeKarte(app), plan?.element, ftp.element, h('h2', { class: 'abschnitt' }, 'Rolle'), rolle.element, wach.element, verlaufKarte(app));
   return {
     wurzel,
     aktualisiereRolle: rolle.aktualisiere,
-    aktualisierePlan: () => { plan.aktualisiere(); ftp.aktualisiere(); },
+    aktualisierePlan: () => { plan?.aktualisiere(); ftp.aktualisiere(); },
     schliesse: () => { wach.schliesse(); app.wach.beiAenderung = () => {}; },
   };
 }

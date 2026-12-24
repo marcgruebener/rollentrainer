@@ -21,7 +21,7 @@ const FELDER = {
   tag: ['datum', 'art', 'titel', 'hinweis', 'trainingId', 'vorlaeufig'],
   training: ['id', 'name', 'kategorie', 'quelle', 'beschreibung', 'abschnitte', 'hfBand'],
   rampe: ['typ', 'name', 'zweck', 'dauer', 'vonPct', 'bisPct', 'kadenz', 'hinweis'],
-  konstant: ['typ', 'name', 'zweck', 'dauer', 'pct', 'kadenz', 'hinweis'],
+  konstant: ['typ', 'name', 'zweck', 'dauer', 'pct', 'kadenz', 'hinweis', 'sprint'],
   frei: ['typ', 'name', 'zweck', 'dauer', 'kadenz', 'hinweis'],
   block: ['typ', 'name', 'gruppe', 'wiederholungen', 'schritte', 'letztePauseWeglassen', 'kadenz', 'hinweis'],
 };
@@ -75,7 +75,11 @@ function pruefeSchritt(schritt, pfad, bericht) {
   if (!istGanz(schritt.dauer, DAUER_MIN, DAUER_MAX)) {
     fehler.push(`${pfad}.dauer: muss eine ganze Zahl von ${DAUER_MIN} bis ${DAUER_MAX} Sekunden sein`);
   }
-  if (schritt.typ === 'konstant') pruefePct(schritt.pct, `${pfad}.pct`, fehler);
+  if (schritt.typ === 'konstant') {
+    pruefePct(schritt.pct, `${pfad}.pct`, fehler);
+    if (!fehlt(schritt.sprint) && typeof schritt.sprint !== 'boolean') fehler.push(`${pfad}.sprint: muss true oder false sein`);
+    if (schritt.sprint && schritt.zweck !== 'belastung') fehler.push(`${pfad}.sprint: nur bei zweck belastung erlaubt`);
+  }
   if (schritt.typ === 'rampe') {
     pruefePct(schritt.vonPct, `${pfad}.vonPct`, fehler);
     pruefePct(schritt.bisPct, `${pfad}.bisPct`, fehler);

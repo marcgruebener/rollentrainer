@@ -18,7 +18,7 @@ function planMeldung(app) {
   return null;
 }
 
-function fortsetzenKarte(app) {
+export function fortsetzenKarte(app) {
   const { fahrt } = app;
   if (!fahrt || fahrt.status === 'fertig') return null;
   return h('section', { class: 'karte fortsetzen' },
@@ -90,7 +90,7 @@ function tagZeile(app, eintrag) {
   return h('button', { class: klasse, onclick: () => app.bereiteVor(training) }, inhalt, miniProfil(vorschau(app, training).stuecke, app.ftp().watt));
 }
 
-function trainingZeile(app, training) {
+export function trainingZeile(app, training) {
   const { stuecke, dauer } = vorschau(app, training);
   return h('button', { class: 'zeile', onclick: () => app.bereiteVor(training) },
     h('span', { class: 'zeile-text' }, h('strong', {}, training.name), h('small', {}, [dauer, training.beschreibung].filter(Boolean).join(' · '))),

@@ -49,6 +49,8 @@ Veröffentlicht wird ausschliesslich `daten/plan.enc.json`.
 - Abschnittstypen: `rampe` (`vonPct`, `bisPct`), `konstant` (`pct`), `block` (`wiederholungen` 1 bis 40, `schritte` nur `konstant`),
   `frei` (ERG aus, Widerstand von Hand, `zweck` `belastung`, z. B. 20-min-Test).
 - `zweck`: `einrollen` | `belastung` | `pause` | `ausrollen`. **Der Watt-Offset wirkt nur auf `belastung`.**
+- `sprint: true` an einem `konstant` mit `zweck` `belastung`: eigener Offset in 25-W-Stufen statt des normalen. Die Knöpfe gelten
+  im Sprint und in der Pause davor dem Sprint.
 - GA1: Hauptteil ist ein `konstant` mit `zweck` `belastung`.
 - `gruppe`: Blöcke derselben Gruppe gehören zusammen. „Wiederholung ±1“ wirkt auf den laufenden und alle folgenden Blöcke der Gruppe.
 - Blöcke ohne `belastung`-Schritt (z. B. Opener beim Einrollen) sind erlaubt. Offset, Wiederholung ±1 und Block ±1 lassen sie unberührt.
