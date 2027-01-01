@@ -24,7 +24,7 @@ Reserve am Mac: dieselbe Adresse in Chrome öffnen, Code ebenfalls einmal eingeb
 
 | Knopf | Wirkung |
 |---|---|
-| −5 / +5 | Offset ab jetzt für alle restlichen Belastungen, nie für Pause, Ein- und Ausrollen |
+| −5 / +5 | Offset ab jetzt für alle restlichen Belastungen, nie für Pause, Ein- und Ausrollen. Dort steht „Ab Belastung“ über den Knöpfen |
 | −25 / +25 | erscheint bei kurzen Sprints (im Sprint und in der Pause davor), verstellt nur die Sprints |
 | −1 / +1 | Wiederholungen im laufenden und in allen folgenden Blöcken. In der Blockpause gilt der nächste Block |
 | Block − / + | letzten noch nicht begonnenen Block entfernen, bzw. einen samt Pause anhängen |

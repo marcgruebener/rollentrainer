@@ -78,6 +78,20 @@ test('Offset wirkt ab jetzt nur auf Belastung', () => {
   assert.equal(stuecke.at(-1).vonWatt, 90, 'Ausrollen unverändert');
 });
 
+test('offsetWirkt: jetzt in der Belastung, später im Einrollen und in der Pause, sonst null', () => {
+  const f = new Fahrer(langeIntervalle()).start().fahre(10);
+  assert.equal(e.offsetWirkt(f.fahrt), 'spaeter', 'Einrollen');
+  f.fahre(60);
+  assert.equal(e.offsetWirkt(f.fahrt), 'jetzt', 'Belastung');
+  f.fahre(900);
+  assert.equal(e.offsetWirkt(f.fahrt), 'spaeter', 'Pause');
+  f.fahre(2400);
+  assert.equal(e.aktuellerSchritt(f.fahrt).zweck, 'ausrollen');
+  assert.equal(e.offsetWirkt(f.fahrt), null, 'Ausrollen');
+  const frei = { typ: 'frei', name: 'Test', zweck: 'belastung', dauer: 60 };
+  assert.equal(e.offsetWirkt(new Fahrer(training([einrollen(), frei])).start().fahre(10).fahrt), null, 'nur freie Belastung');
+});
+
 test('Offset ist begrenzt und wird nie zu negativen Watt', () => {
   const f = e.erstelleFahrt(training([{ typ: 'konstant', name: 'x', zweck: 'belastung', dauer: 10, pct: 20 }]), 100);
   for (let i = 0; i < 50; i += 1) e.aendereOffset(f, -5);

@@ -298,6 +298,15 @@ export function istSprintPhase(fahrt) {
   return pos !== null && schrittAn(fahrt, pos).sprint === true;
 }
 
+/** Worauf der Offset als Nächstes wirkt: 'jetzt', 'spaeter' (Einrollen, Pause) oder null, wenn keine Wattvorgabe mehr kommt. */
+export function offsetWirkt(fahrt) {
+  let pos = fahrt.status === 'fertig' ? null : fahrt.pos;
+  const wirkt = (schritt) => schritt.zweck === 'belastung' && schritt.typ !== 'frei';
+  if (pos && wirkt(schrittAn(fahrt, pos))) return 'jetzt';
+  while (pos && !wirkt(schrittAn(fahrt, pos))) pos = naechstePos(fahrt, pos);
+  return pos ? 'spaeter' : null;
+}
+
 export function aendereWiderstand(fahrt, delta) {
   fahrt.widerstand = begrenze(fahrt.widerstand + delta, 0, 100);
 }

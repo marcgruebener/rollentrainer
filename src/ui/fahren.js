@@ -5,7 +5,7 @@ import { zeichneProfil } from './profil.js';
 import { rollenText } from './rolle.js';
 import {
   DATEN_ALT_MS, OFFSET_STUFE, SPRINT_OFFSET_STUFE, WIDERSTAND_STUFE, aendereBlock, aendereOffset, aendereSprintOffset, aendereWiderstand, aendereWiederholung, aktuellerSchritt,
-  blockStand, gefahreneMs, hinweis, istSprintPhase, kannBlock, kannWiederholung, naechsterSchritt, pausiereFahrt, restSekunden, setzeFahrtFort,
+  blockStand, gefahreneMs, hinweis, istSprintPhase, kannBlock, kannWiederholung, naechsterSchritt, offsetWirkt, pausiereFahrt, restSekunden, setzeFahrtFort,
   schnittImSchritt, ueberspringeSchritt, zeitleiste, zielwatt,
 } from '../engine.js';
 import { alsUhr, alsWatt, mitVorzeichen } from '../texte.js';
@@ -112,17 +112,22 @@ function wattGriff(fahrt) {
   if (aktuellerSchritt(fahrt).typ === 'frei') {
     return { titel: `Widerstand ${fahrt.widerstand} %`, stufe: '', aendere: (r) => aendereWiderstand(fahrt, r * WIDERSTAND_STUFE) };
   }
+  const wirkt = offsetWirkt(fahrt);
+  if (wirkt === null) return { titel: 'Offset ohne Wirkung', stufe: OFFSET_STUFE, gesperrt: true, aendere: () => {} };
+  const ab = wirkt === 'spaeter' ? 'Ab ' : ''; // im Einrollen und in der Pause ändert sich das Ziel erst mit der nächsten Belastung
   if (istSprintPhase(fahrt)) {
-    return { titel: `Sprint ${mitVorzeichen(fahrt.sprintOffset)} W`, stufe: SPRINT_OFFSET_STUFE, aendere: (r) => aendereSprintOffset(fahrt, r * SPRINT_OFFSET_STUFE) };
+    return { titel: `${ab}Sprint ${mitVorzeichen(fahrt.sprintOffset)} W`, stufe: SPRINT_OFFSET_STUFE, aendere: (r) => aendereSprintOffset(fahrt, r * SPRINT_OFFSET_STUFE) };
   }
-  return { titel: `Belastung ${mitVorzeichen(fahrt.offset)} W`, stufe: OFFSET_STUFE, aendere: (r) => aendereOffset(fahrt, r * OFFSET_STUFE) };
+  return { titel: `${ab}Belastung ${mitVorzeichen(fahrt.offset)} W`, stufe: OFFSET_STUFE, aendere: (r) => aendereOffset(fahrt, r * OFFSET_STUFE) };
 }
 
 function aktualisiereKnoepfe(e, fahrt) {
-  const { titel, stufe } = wattGriff(fahrt);
+  const { titel, stufe, gesperrt = false } = wattGriff(fahrt);
   setzeText(e.wattTitel, titel);
   setzeText(e.wattMinus, `−${stufe}`);
   setzeText(e.wattPlus, `+${stufe}`);
+  e.wattMinus.disabled = gesperrt;
+  e.wattPlus.disabled = gesperrt;
   e.wdhMinus.disabled = !kannWiederholung(fahrt, -1);
   e.wdhPlus.disabled = !kannWiederholung(fahrt, 1);
   e.blockMinus.disabled = !kannBlock(fahrt, -1);
