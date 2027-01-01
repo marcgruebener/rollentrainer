@@ -28,6 +28,8 @@ Reserve am Mac: dieselbe Adresse in Chrome öffnen, Code ebenfalls einmal eingeb
 | −25 / +25 | erscheint bei kurzen Sprints (im Sprint und in der Pause davor), verstellt nur die Sprints |
 | −1 / +1 | Wiederholungen im laufenden und in allen folgenden Blöcken. In der Blockpause gilt der nächste Block |
 | Block − / + | letzten noch nicht begonnenen Block entfernen, bzw. einen samt Pause anhängen |
+| GA | nach Rückfrage: restliche Intervalle werden zu GA (60 % FTP) in der verbleibenden Zeit, mindestens 10 min, das Ausrollen bleibt. −5 / +5 beginnt dort bei null, rechts −10 / +10 min |
+| −10 / +10 | beim Ausrollen: in 10-min-Schritten verlängern. Die Rampe läuft wie geplant, danach bleibt der letzte Wert |
 | Überspringen | nur den laufenden Schritt, also z. B. die 30 s oder das Einrollen |
 | Pause | hält an und nimmt die Last herunter. Dort liegen auch Weiter und Beenden |
 | Tipp auf den Verlauf | wechselt zwischen ganzem Training und 10-Minuten-Ausschnitt |

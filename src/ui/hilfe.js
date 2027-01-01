@@ -28,6 +28,8 @@ export function baueHilfe(app) {
       h('ul', { class: 'schritte' },
         h('li', {}, h('strong', {}, '−5 / +5'), ' macht alle restlichen Belastungen leichter oder schwerer. Bei kurzen Sprints sind es 25 W.'),
         h('li', {}, h('strong', {}, '−1 / +1'), ' nimmt Wiederholungen weg oder hängt welche an.'),
+        h('li', {}, h('strong', {}, 'GA'), ' tauscht die restlichen Intervalle gegen lockeres Fahren, wenn die Beine nicht wollen. Die Watt kannst du dort weiter mit −5 / +5 anpassen.'),
+        h('li', {}, h('strong', {}, 'Länger ausrollen:'), ' Beim Ausrollen hängt +10 jeweils zehn Minuten an.'),
         h('li', {}, h('strong', {}, 'Auto-Pause:'), ' Hörst du auf zu treten, hält das Training an. Lostreten, und es läuft weiter.'),
         h('li', {}, h('strong', {}, 'Verbindung weg:'), ' Die Leiste oben wird gelb. Die App verbindet sich von selbst neu.'))),
     karte('So gelingt der FTP-Test',

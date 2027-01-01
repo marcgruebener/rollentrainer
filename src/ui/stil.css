@@ -193,6 +193,7 @@ body[data-bild="fahren"] { background: var(--nacht); overflow: hidden; }
 .griff:disabled { opacity: .3; }
 .griffe-klein { display: flex; gap: 6px; }
 .griff.klein { flex: 1 1 auto; min-height: 50px; font-size: 15px; background: var(--nacht-3); color: var(--papier); white-space: nowrap; }
+.griff.klein.ga { min-width: 52px; }
 .griff.klein:active:not(:disabled) { background: var(--blau-hell); }
 .griff.klein.betont { flex-grow: 1.6; font-size: 19px; box-shadow: inset 0 0 0 2px var(--papier); }
 .griff.klein.weiter { background: var(--papier); color: var(--nacht); font-size: 24px; flex-grow: 3; }

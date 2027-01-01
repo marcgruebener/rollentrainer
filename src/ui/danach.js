@@ -3,7 +3,7 @@
 import { h, kopiere, setzeText } from './dom.js';
 import { kopfzeile } from './bausteine.js';
 import { ftpTestKarte } from './ftp.js';
-import { alsUhr, alsZeitpunkt, coachText, einzelwerte, mitVorzeichen, satzText } from '../texte.js';
+import { alsUhr, alsZeitpunkt, coachText, einzelwerte, endeText, mitVorzeichen, satzText, umstiegText } from '../texte.js';
 
 const kennzahl = (titel, wert, zusatz = '') => h('div', { class: 'kennzahl' }, h('small', {}, titel), h('strong', {}, wert), h('small', {}, zusatz));
 
@@ -23,7 +23,8 @@ export function baueDanach(app, { eintrag, frisch }) {
   const wurzel = h('main', { class: 'seite hell' },
     kopfzeile(!frisch ? 'Training' : eintrag.ende === 'komplett' ? 'Geschafft' : 'Beendet', { zurueck: () => app.zeige(frisch ? 'heute' : 'einstellungen') }),
     h('h2', {}, eintrag.name),
-    h('p', {}, `${alsZeitpunkt(eintrag.begonnen)} · ${eintrag.ende === 'komplett' ? 'komplett gefahren' : 'vorzeitig beendet'}`),
+    h('p', {}, `${alsZeitpunkt(eintrag.begonnen)} · ${endeText(eintrag)}`),
+    eintrag.umstieg ? h('p', {}, umstiegText(eintrag)) : null,
     app.nurFluechtig ? h('p', { class: 'meldung achtung' }, 'Der Browser speichert nichts dauerhaft. Kopiere den Text, bevor du die Seite schließt.') : null,
     app.ohneCoach && eintrag.ftpTest ? ftpTestKarte(app, eintrag, frisch) : null,
     h('div', { class: 'kennzahlen' },

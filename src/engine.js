@@ -11,10 +11,18 @@ export const STILLSTAND_MS = 5000;
 export const SCHONFRIST_MS = 10000;
 export const DATEN_ALT_MS = 3000;
 export const MAX_SPRUNG_MS = 120000;
+export const DAUER_STUFE_MIN = 10;
+const AUSROLLEN_PLUS_MAX_S = 2 * 3600;
+const GA_MAX_S = 5 * 3600;
+const GA_PCT = 60;
+const GA_MIN_S = 600;
+const GA_REST_MIN_S = 60;
+const INTENSIV_AB_PCT = 75;
 const PAUSE_PCT = 40;
 const WDH_MAX = 40;
 const BLOECKE_MAX = 12;
 const TRITT_WATT = 15;
+const ERSATZAUSROLLEN = { typ: 'rampe', name: 'Ausrollen', zweck: 'ausrollen', dauer: 300, vonPct: 55, bisPct: 45 };
 const ERSATZPAUSE = { typ: 'konstant', name: 'Blockpause', zweck: 'pause', dauer: 300, pct: 50 };
 
 const kopiere = (wert) => JSON.parse(JSON.stringify(wert));
@@ -118,7 +126,7 @@ export function aktuellerSchritt(fahrt) {
 function pctBei(schritt, ms) {
   if (schritt.typ !== 'rampe') return schritt.pct;
   const sekunde = Math.floor(ms / 1000);
-  return schritt.vonPct + (schritt.bisPct - schritt.vonPct) * Math.min(1, sekunde / schritt.dauer);
+  return schritt.vonPct + (schritt.bisPct - schritt.vonPct) * Math.min(1, sekunde / (schritt.grundDauer ?? schritt.dauer));
 }
 
 /** Sprints haben einen eigenen Offset, alle anderen Belastungen teilen sich den normalen. */
@@ -201,6 +209,7 @@ function historieneintrag(fahrt, uebersprungen) {
     name: schritt.name,
     zweck: schritt.zweck,
     frei: schritt.typ === 'frei',
+    ga: schritt.ga === true,
     dauerMs: fahrt.imSchrittMs,
     vonWatt: wattBei(fahrt, schritt, 0),
     bisWatt: wattBei(fahrt, schritt, fahrt.imSchrittMs),
@@ -305,6 +314,77 @@ export function offsetWirkt(fahrt) {
   if (pos && wirkt(schrittAn(fahrt, pos))) return 'jetzt';
   while (pos && !wirkt(schrittAn(fahrt, pos))) pos = naechstePos(fahrt, pos);
   return pos ? 'spaeter' : null;
+}
+
+// ---------- Umstieg auf GA und Dauer ----------
+
+function* offeneSchritte(fahrt) {
+  let pos = fahrt.status === 'fertig' ? null : fahrt.pos;
+  while (pos) {
+    yield schrittAn(fahrt, pos);
+    pos = naechstePos(fahrt, pos);
+  }
+}
+
+const istIntensiv = (s) => s.zweck === 'belastung' && (s.typ === 'frei' || Math.max(s.pct ?? 0, s.vonPct ?? 0, s.bisPct ?? 0) > INTENSIV_AB_PCT);
+
+/** Was ein Umstieg jetzt ergäbe: { dauer in s, watt }. null, wenn nichts Intensives mehr kommt oder die Fahrt nicht läuft. */
+export function gaVorschau(fahrt) {
+  if (fahrt.status !== 'laeuft' && fahrt.status !== 'pausiert') return null;
+  const offen = [...offeneSchritte(fahrt)];
+  if (!offen.some(istIntensiv)) return null;
+  const geplant = offen.filter((s) => s.zweck !== 'ausrollen').reduce((summe, s) => summe + s.dauer, 0);
+  const dauer = Math.max(GA_MIN_S, Math.ceil(geplant - fahrt.imSchrittMs / 1000));
+  return { dauer, watt: Math.round((fahrt.ftp * GA_PCT) / 100) };
+}
+
+/** Ersetzt alles Offene durch GA in der verbleibenden Zeit, das geplante Ausrollen bleibt. Gefahrenes bleibt gewertet. */
+export function steigeAufGaUm(fahrt, jetzt) {
+  const vorschau = gaVorschau(fahrt);
+  if (!vorschau) return false;
+  const nachMs = gefahreneMs(fahrt);
+  if (fahrt.imSchrittMs > 0) fahrt.historie.push(historieneintrag(fahrt, true));
+  const { a } = fahrt.pos;
+  const ausrollen = fahrt.abschnitte.slice(a + 1).filter((x) => x.zweck === 'ausrollen');
+  const ga = { typ: 'konstant', name: 'GA', zweck: 'belastung', dauer: vorschau.dauer, pct: GA_PCT, ga: true };
+  fahrt.abschnitte.splice(a + 1, Infinity, ga, ...(ausrollen.length > 0 ? ausrollen : [{ ...ERSATZAUSROLLEN }]));
+  Object.assign(fahrt, { pos: { a: a + 1, w: 0, s: 0 }, imSchrittMs: 0, summen: leereSummen(), umstieg: { nachMs, offset: fahrt.offset }, offset: 0 });
+  setzeFahrtFort(fahrt, jetzt);
+  return true;
+}
+
+/** Abschnitt, dessen Dauer die Knöpfe gerade verstellen: 'ga', 'ausrollen' oder null. */
+export function dauerArt(fahrt) {
+  const schritt = aktuellerSchritt(fahrt);
+  if (!schritt) return null;
+  if (schritt.ga) return 'ga';
+  return schritt.zweck === 'ausrollen' ? 'ausrollen' : null;
+}
+
+/** Ausrollen wird nie kürzer als geplant, GA behält mindestens eine Restminute. */
+export function kannDauer(fahrt, richtung) {
+  const art = dauerArt(fahrt);
+  if (art === null) return false;
+  const schritt = aktuellerSchritt(fahrt);
+  const neu = schritt.dauer + richtung * DAUER_STUFE_MIN * 60;
+  const gefahren = fahrt.imSchrittMs / 1000;
+  if (art === 'ga') return neu <= GA_MAX_S && neu >= gefahren + GA_REST_MIN_S;
+  const geplant = schritt.grundDauer ?? schritt.dauer;
+  return neu >= geplant && neu <= geplant + AUSROLLEN_PLUS_MAX_S && neu > gefahren;
+}
+
+/** Eine Rampe läuft wie geplant zu Ende, die Zusatzzeit hält ihren letzten Wert. So springen die Watt nicht. */
+export function aendereDauer(fahrt, richtung) {
+  if (!kannDauer(fahrt, richtung)) return false;
+  const schritt = aktuellerSchritt(fahrt);
+  schritt.grundDauer ??= schritt.dauer;
+  schritt.dauer += richtung * DAUER_STUFE_MIN * 60;
+  return true;
+}
+
+export function zusatzMinuten(fahrt) {
+  const schritt = aktuellerSchritt(fahrt);
+  return schritt ? Math.round((schritt.dauer - (schritt.grundDauer ?? schritt.dauer)) / 60) : 0;
 }
 
 export function aendereWiderstand(fahrt, delta) {
@@ -472,15 +552,11 @@ export function zeitleiste(fahrt) {
   while (pos) {
     const schritt = schrittAn(fahrt, pos);
     const dauerMs = schritt.dauer * 1000;
-    dazu({
-      dauerMs,
-      vonWatt: wattBei(fahrt, schritt, 0),
-      bisWatt: wattBei(fahrt, schritt, dauerMs),
-      zweck: schritt.zweck,
-      frei: schritt.typ === 'frei',
-      zustand: pos === fahrt.pos ? 'laufend' : 'offen',
-      a: pos.a,
-    });
+    const rampeMs = schritt.typ === 'rampe' ? Math.min(dauerMs, (schritt.grundDauer ?? schritt.dauer) * 1000) : dauerMs;
+    const rest = { zweck: schritt.zweck, frei: schritt.typ === 'frei', zustand: pos === fahrt.pos ? 'laufend' : 'offen', a: pos.a };
+    const bisWatt = wattBei(fahrt, schritt, dauerMs);
+    dazu({ dauerMs: rampeMs, vonWatt: wattBei(fahrt, schritt, 0), bisWatt, ...rest });
+    if (dauerMs > rampeMs) dazu({ dauerMs: dauerMs - rampeMs, vonWatt: bisWatt, bisWatt, ...rest });
     pos = naechstePos(fahrt, pos);
   }
   return stuecke;
@@ -534,6 +610,7 @@ export function schnittImSchritt(fahrt) {
 
 export function zusammenfassung(fahrt) {
   const belastungen = fahrt.historie.filter((e) => e.zweck === 'belastung');
+  const intervalle = belastungen.filter((e) => !e.ga); // GA nach einem Umstieg würde den Intervallschnitt verwässern
   const indizes = [...new Set(belastungen.map((e) => e.a))];
   return {
     trainingId: fahrt.training.id,
@@ -543,10 +620,11 @@ export function zusammenfassung(fahrt) {
     beendet: fahrt.beendet,
     ende: fahrt.ende,
     ftp: fahrt.ftp,
-    offset: fahrt.offset,
+    offset: fahrt.umstieg ? fahrt.umstieg.offset : fahrt.offset,
+    umstieg: fahrt.umstieg ? { nachMs: fahrt.umstieg.nachMs, gaOffset: fahrt.offset } : null,
     sprintOffset: hatSprints(fahrt) ? fahrt.sprintOffset : null,
     dauerMs: gefahreneMs(fahrt),
-    belastung: fasseZusammen(belastungen),
+    belastung: fasseZusammen(intervalle.length > 0 ? intervalle : belastungen),
     saetze: indizes.map((a) => fasseSatzZusammen(fahrt, a)),
   };
 }

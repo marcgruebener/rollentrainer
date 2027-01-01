@@ -4,11 +4,11 @@ import { frage, h, s, setzeAttribut, setzeText } from './dom.js';
 import { zeichneProfil } from './profil.js';
 import { rollenText } from './rolle.js';
 import {
-  DATEN_ALT_MS, OFFSET_STUFE, SPRINT_OFFSET_STUFE, WIDERSTAND_STUFE, aendereBlock, aendereOffset, aendereSprintOffset, aendereWiderstand, aendereWiederholung, aktuellerSchritt,
-  blockStand, gefahreneMs, hinweis, istSprintPhase, kannBlock, kannWiederholung, naechsterSchritt, offsetWirkt, pausiereFahrt, restSekunden, setzeFahrtFort,
-  schnittImSchritt, ueberspringeSchritt, zeitleiste, zielwatt,
+  DATEN_ALT_MS, DAUER_STUFE_MIN, OFFSET_STUFE, SPRINT_OFFSET_STUFE, WIDERSTAND_STUFE, aendereBlock, aendereDauer, aendereOffset, aendereSprintOffset, aendereWiderstand, aendereWiederholung, aktuellerSchritt,
+  blockStand, dauerArt, gaVorschau, gefahreneMs, hinweis, istSprintPhase, kannBlock, kannDauer, kannWiederholung, naechsterSchritt, offsetWirkt, pausiereFahrt, restSekunden, setzeFahrtFort,
+  schnittImSchritt, steigeAufGaUm, ueberspringeSchritt, zeitleiste, zielwatt, zusatzMinuten,
 } from '../engine.js';
-import { alsUhr, alsWatt, mitVorzeichen } from '../texte.js';
+import { alsDauer, alsUhr, alsWatt, mitVorzeichen } from '../texte.js';
 import { istFtpTest } from '../ftp-test.js';
 
 const AUSSCHNITT_MS = 10 * 60000;
@@ -44,13 +44,14 @@ function baueKnoepfe(aktionen) {
     wdhMinus: knopf('−1', 'Eine Wiederholung weniger', () => aktionen.wdh(-1)), wdhPlus: knopf('+1', 'Eine Wiederholung mehr', () => aktionen.wdh(1)),
     blockMinus: knopf('Block −', 'Ein Block weniger', () => aktionen.block(-1), 'klein'), blockPlus: knopf('Block +', 'Ein Block mehr', () => aktionen.block(1), 'klein'),
     weg: knopf('Überspringen', 'Schritt überspringen', aktionen.ueberspringe, 'klein'), pause: knopf('Pause', 'Pause', aktionen.pause, 'klein betont'),
+    ga: knopf('GA', 'Auf lockeres GA umsteigen', aktionen.ga, 'klein ga'),
     ende: knopf('Beenden', 'Training beenden', aktionen.beende, 'klein'),
   };
   e.wurzel = h('section', { class: 'griffe' },
     h('div', { class: 'griffe-gross' },
       h('div', { class: 'griff-paar' }, e.wattTitel, e.wattMinus, e.wattPlus),
       h('div', { class: 'griff-paar' }, e.wdhTitel, e.wdhMinus, e.wdhPlus)),
-    h('div', { class: 'griffe-klein' }, e.blockMinus, e.blockPlus, e.weg, e.ende, e.pause));
+    h('div', { class: 'griffe-klein' }, e.blockMinus, e.blockPlus, e.weg, e.ende, e.ga, e.pause));
   return e;
 }
 
@@ -118,7 +119,28 @@ function wattGriff(fahrt) {
   if (istSprintPhase(fahrt)) {
     return { titel: `${ab}Sprint ${mitVorzeichen(fahrt.sprintOffset)} W`, stufe: SPRINT_OFFSET_STUFE, aendere: (r) => aendereSprintOffset(fahrt, r * SPRINT_OFFSET_STUFE) };
   }
-  return { titel: `${ab}Belastung ${mitVorzeichen(fahrt.offset)} W`, stufe: OFFSET_STUFE, aendere: (r) => aendereOffset(fahrt, r * OFFSET_STUFE) };
+  return { titel: `${aktuellerSchritt(fahrt).ga ? 'GA' : `${ab}Belastung`} ${mitVorzeichen(fahrt.offset)} W`, stufe: OFFSET_STUFE, aendere: (r) => aendereOffset(fahrt, r * OFFSET_STUFE) };
+}
+
+/** Was das rechte Knopfpaar gerade verstellt: Wiederholungen, im GA und beim Ausrollen die Dauer. */
+function umfangGriff(fahrt) {
+  const art = dauerArt(fahrt);
+  if (art === null) {
+    return { titel: 'Wiederholungen', stufe: 1, was: 'Wiederholung', kann: (r) => kannWiederholung(fahrt, r), aendere: (r) => aendereWiederholung(fahrt, r) };
+  }
+  const plus = zusatzMinuten(fahrt);
+  const titel = art === 'ga' ? 'GA-Dauer in min' : plus > 0 ? `Ausrollen +${plus} min` : 'Länger ausrollen, min';
+  return { titel, stufe: DAUER_STUFE_MIN, was: `${DAUER_STUFE_MIN} Minuten`, kann: (r) => kannDauer(fahrt, r), aendere: (r) => aendereDauer(fahrt, r) };
+}
+
+function aktualisiereUmfang(e, fahrt) {
+  const { titel, stufe, was, kann } = umfangGriff(fahrt);
+  setzeText(e.wdhTitel, titel);
+  for (const [knopf, richtung, zeichen, wort] of [[e.wdhMinus, -1, '−', 'weniger'], [e.wdhPlus, 1, '+', 'mehr']]) {
+    setzeText(knopf, `${zeichen}${stufe}`);
+    setzeAttribut(knopf, 'aria-label', `${stufe === 1 ? 'Eine ' : ''}${was} ${wort}`);
+    knopf.disabled = !kann(richtung);
+  }
 }
 
 function aktualisiereKnoepfe(e, fahrt) {
@@ -128,8 +150,7 @@ function aktualisiereKnoepfe(e, fahrt) {
   setzeText(e.wattPlus, `+${stufe}`);
   e.wattMinus.disabled = gesperrt;
   e.wattPlus.disabled = gesperrt;
-  e.wdhMinus.disabled = !kannWiederholung(fahrt, -1);
-  e.wdhPlus.disabled = !kannWiederholung(fahrt, 1);
+  aktualisiereUmfang(e, fahrt);
   e.blockMinus.disabled = !kannBlock(fahrt, -1);
   e.blockPlus.disabled = !kannBlock(fahrt, 1);
   const pausiert = fahrt.status === 'pausiert';
@@ -138,6 +159,8 @@ function aktualisiereKnoepfe(e, fahrt) {
   e.pause.classList.toggle('weiter', pausiert);
   for (const knopf of [e.blockMinus, e.blockPlus, e.weg]) knopf.hidden = pausiert;
   e.ende.hidden = !pausiert;
+  e.ga.hidden = gaVorschau(fahrt) === null;
+  setzeText(e.ga, pausiert ? 'Auf GA wechseln' : 'GA');
 }
 
 /** Zeichnet nur neu, wenn sich Aufbau, Größe oder Ausschnitt ändern. Sonst wandert nur die Linie. */
@@ -161,7 +184,7 @@ class Verlauf {
     const gesamt = stuecke.reduce((summe, t) => summe + t.dauerMs, 0);
     const von = this.#zoom ? Math.max(0, Math.min(gesamt - AUSSCHNITT_MS, Math.floor((jetztMs - AUSSCHNITT_VORLAUF_MS) / 1000) * 1000)) : 0;
     const bis = this.#zoom ? Math.min(gesamt, von + AUSSCHNITT_MS) : gesamt;
-    const umfang = fahrt.abschnitte.map((a) => a.wiederholungen ?? 0).join();
+    const umfang = fahrt.abschnitte.map((a) => a.wiederholungen ?? a.dauer).join();
     const schluessel = [breite, hoehe, von, bis, fahrt.offset, fahrt.sprintOffset, fahrt.historie.length, umfang].join('|');
     if (schluessel !== this.#schluessel) {
       this.#schluessel = schluessel;
@@ -193,10 +216,16 @@ function baueAktionen(app, fahrt) {
   };
   return {
     watt: eingriff((r) => wattGriff(fahrt).aendere(r)),
-    wdh: eingriff((r) => aendereWiederholung(fahrt, r)),
+    wdh: eingriff((r) => umfangGriff(fahrt).aendere(r)),
     block: eingriff((r) => aendereBlock(fahrt, r)),
     ueberspringe: eingriff(() => ueberspringeSchritt(fahrt, app.uhr.jetzt())),
     pause: eingriff(() => (fahrt.status === 'laeuft' ? pausiereFahrt(fahrt) : setzeFahrtFort(fahrt, app.uhr.jetzt()))),
+    ga: async () => {
+      const vorschau = gaVorschau(fahrt);
+      if (!vorschau) return;
+      const text = `Auf lockeres GA umsteigen? Noch ${alsDauer(vorschau.dauer * 1000)} bei ${vorschau.watt} W, danach Ausrollen. Die restlichen Intervalle entfallen.`;
+      if (await frage(text, 'Auf GA umsteigen', 'Intervalle weiterfahren')) eingriff(() => steigeAufGaUm(fahrt, app.uhr.jetzt()))();
+    },
     beende: async () => {
       if (await frage('Training wirklich beenden?', 'Beenden', 'Weiterfahren')) app.beende();
     },

@@ -454,3 +454,79 @@ test('Gespeicherte Fahrt ohne Sprint-Offset bleibt fahrbar', () => {
   delete f.fahrt.sprintOffset;
   assert.equal(e.oeffneGespeicherteFahrt(f.fahrt).sprintOffset, 0);
 });
+
+test('Umstieg auf GA: Restzeit bleibt, Offset wirkt sofort, Gefahrenes bleibt gewertet', () => {
+  const f = new Fahrer(langeIntervalle()).start();
+  e.aendereOffset(f.fahrt, -10);
+  f.fahre(60 + 900 + 300 + 100);
+  const gesamt = e.gesamtMs(f.fahrt);
+  assert.equal(e.steigeAufGaUm(f.fahrt, f.jetzt), true);
+  assert.equal(e.gesamtMs(f.fahrt), gesamt, 'Trainingsende unverändert');
+  assert.deepEqual(e.steuerung(f.fahrt), { modus: 'erg', wert: 120 }, '60 % von 200 W, alter Offset gilt nicht weiter');
+  e.aendereOffset(f.fahrt, 5);
+  assert.equal(e.zielwatt(f.fahrt), 125);
+  assert.equal(e.offsetWirkt(f.fahrt), 'jetzt');
+  assert.equal(e.gaVorschau(f.fahrt), null, 'kein zweiter Umstieg');
+  assert.equal(e.kannWiederholung(f.fahrt, 1), false);
+  assert.ok(e.oeffneGespeicherteFahrt(f.fahrt), 'nach Neuladen fahrbar');
+  f.fahre(800 + 300 + 900);
+  assert.equal(e.aktuellerSchritt(f.fahrt).zweck, 'ausrollen');
+  f.fahre(60);
+  const z = e.zusammenfassung(f.fahrt);
+  assert.equal(z.ende, 'komplett');
+  assert.equal(z.offset, -10);
+  assert.deepEqual(z.umstieg, { nachMs: 1360000, gaOffset: 5 });
+  assert.equal(z.belastung.sollWatt, 170, 'Schnitt nur aus den Intervallen');
+  assert.deepEqual(z.saetze.map((s) => s.name), ['SST', 'GA']);
+  assert.equal(z.saetze[0].gefahren, 1);
+  assert.equal(z.saetze[0].geplant, 3);
+});
+
+test('Umstieg auf GA: Einrollen, Pause von Hand, letztes Intervall, ohne Ausrollen', () => {
+  const frueh = new Fahrer(dreiBloecke()).start().fahre(10);
+  e.pausiereFahrt(frueh.fahrt);
+  assert.equal(e.steigeAufGaUm(frueh.fahrt, frueh.jetzt), true);
+  assert.equal(frueh.fahrt.status, 'laeuft');
+  const spaet = new Fahrer(training([block('Block 1', 1)])).start().fahre(10);
+  assert.equal(e.gaVorschau(spaet.fahrt).dauer, 600, 'mindestens 10 min');
+  e.steigeAufGaUm(spaet.fahrt, spaet.jetzt);
+  assert.equal(spaet.fahrt.abschnitte.at(-1).zweck, 'ausrollen');
+});
+
+test('Umstieg auf GA nur, solange noch Intensives kommt', () => {
+  const ga = { typ: 'konstant', name: 'GA1', zweck: 'belastung', dauer: 600, pct: 62 };
+  assert.equal(e.gaVorschau(new Fahrer(training([ga, ausrollen()])).start().fahrt), null);
+  assert.equal(e.gaVorschau(e.erstelleFahrt(dreiBloecke(), 200)), null, 'vor dem Start');
+  const f = new Fahrer(training([block('Block 1', 1), ausrollen()])).start().fahre(70);
+  assert.equal(e.steigeAufGaUm(f.fahrt, f.jetzt), false, 'im Ausrollen');
+});
+
+test('GA-Dauer: 10 min mehr oder weniger, eine Restminute bleibt', () => {
+  const f = new Fahrer(training([block('Block 1', 1), ausrollen()])).start().fahre(10);
+  assert.equal(e.dauerArt(f.fahrt), null);
+  e.steigeAufGaUm(f.fahrt, f.jetzt);
+  assert.equal(e.kannDauer(f.fahrt, -1), false);
+  assert.equal(e.aendereDauer(f.fahrt, 1), true);
+  assert.equal(e.restSekunden(f.fahrt), 1200);
+  f.fahre(545);
+  assert.equal(e.aendereDauer(f.fahrt, -1), false, 'weniger als eine Minute übrig');
+});
+
+test('Ausrollen verlängern: ohne Wattsprung, zurück nur bis zum Plan', () => {
+  const rampe = { typ: 'rampe', name: 'Ausrollen', zweck: 'ausrollen', dauer: 300, vonPct: 60, bisPct: 45 };
+  const f = new Fahrer(training([block('Block 1', 1), rampe])).start().fahre(60 + 100);
+  const [watt, gesamt] = [e.zielwatt(f.fahrt), e.gesamtMs(f.fahrt)];
+  assert.equal(e.kannDauer(f.fahrt, -1), false);
+  e.aendereDauer(f.fahrt, 1);
+  e.aendereDauer(f.fahrt, 1);
+  assert.equal(e.zusatzMinuten(f.fahrt), 20);
+  assert.equal(e.zielwatt(f.fahrt), watt);
+  assert.equal(e.gesamtMs(f.fahrt), gesamt + 1200000);
+  e.aendereDauer(f.fahrt, -1);
+  assert.equal(e.zusatzMinuten(f.fahrt), 10);
+  f.fahre(300);
+  assert.equal(e.zielwatt(f.fahrt), 90, 'Zusatzzeit hält den letzten Wert');
+  assert.equal(e.kannDauer(f.fahrt, -1), false, 'Geplantes ist schon vorbei');
+  f.fahre(500);
+  assert.equal(f.fahrt.status, 'fertig');
+});

@@ -49,13 +49,19 @@ export function einzelwerte(satz) {
   return satz.wiederholungen.map((w) => (w.schnittWatt === null ? '–' : `${w.schnittWatt}`)).join(' / ');
 }
 
+export const endeText = (z) => (z.ende !== 'komplett' ? 'vorzeitig beendet' : z.umstieg ? 'als GA zu Ende gefahren' : 'komplett');
+
+/** Nur nach einem Umstieg aus laufenden Intervallen. */
+export const umstiegText = (z) => `Nach ${alsUhr(z.umstieg.nachMs / 1000)} auf GA umgestiegen${z.umstieg.gaOffset === 0 ? '' : `, dort ${mitVorzeichen(z.umstieg.gaOffset)} W`}`;
+
 export function coachText(z) {
   const kopf = `Rolle ${alsZeitpunkt(z.begonnen)}: ${z.name}`;
   const { schnittWatt, sollWatt, schnittKadenz } = z.belastung;
   const zeilen = [
     kopf,
-    `Dauer ${alsUhr(z.dauerMs / 1000)}, FTP ${z.ftp} W, Offset ${mitVorzeichen(z.offset)} W${z.sprintOffset == null ? '' : `, Sprint-Offset ${mitVorzeichen(z.sprintOffset)} W`}, ${z.ende === 'komplett' ? 'komplett' : 'vorzeitig beendet'}`,
+    `Dauer ${alsUhr(z.dauerMs / 1000)}, FTP ${z.ftp} W, Offset ${mitVorzeichen(z.offset)} W${z.sprintOffset == null ? '' : `, Sprint-Offset ${mitVorzeichen(z.sprintOffset)} W`}, ${endeText(z)}`,
   ];
+  if (z.umstieg) zeilen.push(umstiegText(z));
   if (schnittWatt !== null) {
     const ziel = sollWatt === null ? '' : ` (Ziel ${sollWatt} W)`;
     zeilen.push(`Belastung gesamt: Ø ${schnittWatt} W${ziel}${schnittKadenz === null ? '' : `, Ø ${schnittKadenz} U/min`}`);

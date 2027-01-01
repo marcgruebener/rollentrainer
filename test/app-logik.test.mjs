@@ -166,3 +166,17 @@ test('Speicher: schon der Zugriff auf localStorage darf werfen', () => {
     else delete globalThis.localStorage;
   }
 });
+
+test('Coach-Text nennt den Umstieg auf GA', () => {
+  const f = new Fahrer(langeIntervalle()).start().fahre(1000);
+  assert.doesNotMatch(coachText(e.zusammenfassung(f.fahrt)), /GA/);
+  e.steigeAufGaUm(f.fahrt, f.jetzt);
+  e.aendereOffset(f.fahrt, 10);
+  f.fahre(60);
+  e.beendeFahrt(f.fahrt, f.jetzt);
+  assert.match(coachText(e.zusammenfassung(f.fahrt)), /Nach 16:40 auf GA umgestiegen, dort \+10 W/);
+  const bisEnde = new Fahrer(langeIntervalle()).start().fahre(1000);
+  e.steigeAufGaUm(bisEnde.fahrt, bisEnde.jetzt);
+  bisEnde.fahre(3000);
+  assert.match(coachText(e.zusammenfassung(bisEnde.fahrt)), /als GA zu Ende gefahren/);
+});
